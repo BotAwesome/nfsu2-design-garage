@@ -399,7 +399,8 @@ export async function openCar3d(source, data, carId) {
       } else {
         const pack = await geometry(car.spoiler);
         const mount = mounts.get(MARKER.spoiler);
-        if (mount) add(groups, model(pack, extend(spoiler.model, '_A')), { tag: 'spoiler', paint: 'spoiler', carbon: spoiler.carbon, move: onMarker(mount), hinged: car.spoiler === 'SPOILER_HATCH' ? 'trunk' : null });
+        // Whichever pack it comes from, a mounted spoiler rides the trunk/hatch lid, so it opens with it.
+        if (mount) add(groups, model(pack, extend(spoiler.model, '_A')), { tag: 'spoiler', paint: 'spoiler', carbon: spoiler.carbon, move: onMarker(mount), hinged: 'trunk' });
       }
     }
     if (want('roofScoop')) {
