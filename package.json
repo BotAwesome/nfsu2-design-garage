@@ -1,0 +1,30 @@
+{
+  "name": "nfsu2-design-garage",
+  "version": "1.0.0",
+  "private": true,
+  "license": "Unlicense",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node --test test/*.test.js",
+    "extract:planner": "node tools/extract_planner.mjs",
+    "deploy": "npm test && npm run build && node tools/deploy.mjs",
+    "game:snapshot": "pwsh -NoProfile -File tools/headless/snapshot.ps1",
+    "game:ask": "node tools/headless/oracle.mjs",
+    "game:render": "python tools/render/render_cars.py",
+    "game:stock": "node tools/headless/stockcars.mjs && node tools/headless/careerdata.mjs",
+    "game:verify": "node tools/headless/verify-save.mjs 40 && node tools/headless/verify-planner.mjs 4"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^6.0.0",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.1",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}
