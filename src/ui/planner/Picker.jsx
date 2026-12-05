@@ -55,7 +55,7 @@ function Items({ items, planner, keys, original, thumbs, itemId, onItem, onKeys,
       </div>
       <Head planner={planner} keys={keys} item={item} original={original} onKeys={onKeys} onRoll={onRoll} />
       {wide && item.narrow && <p className="m-0 text-sm text-amber italic">{t('planner.wideHides')}</p>}
-      {['engine', 'hud', 'doorStyle', 'hydraulics', 'nosPurge', 'neonFrame'].includes(item.id) || item.id.startsWith('audio') || item.id.startsWith('hud')
+      {item.id === 'nosPurge'
         ? <p className="m-0 text-sm text-soft italic">{t('planner.notShown')}</p>
         : null}
       <Options key={`${item.id} ${rolls}`} planner={planner} keys={keys} item={item} thumbs={thumbs} onChoose={(key) => onKeys(planner.choose(item, keys, key))} />

@@ -26,15 +26,34 @@ const SHOTS = {
   right: [-1.5708, 0.09, 9.4, [0, 0, 0.35]],
   windscreen: [0.2, 0.5, 6.2, [0.4, 0, 0.85]],
   rearScreen: [2.94, 0.5, 6.2, [-0.7, 0, 0.85]],
+  trunk: [2.85, 0.42, 6.6, [-1.4, 0, 0.7]],
+  engine: [0.35, 0.62, 6.6, [1.2, 0, 0.6]],
+  doors: [1.05, 0.25, 9.2, [0, 0, 0.5]],
+  neon: [0.8, 0.07, 9.2, [0.1, 0, 0.22]],
 };
 const SHOT_FOR = {
   frontBumper: 'front', rearBumper: 'rear', skirt: 'side', hood: 'hood', spoiler: 'spoiler', roofScoop: 'top', mirrors: 'mirror',
   headlights: 'lamp', headlightColour: 'lamp', taillights: 'tail', exhaust: 'pipe', exhaustPaint: 'pipe', rims: 'wheel', rimPaint: 'wheel',
-  brakes: 'wheel', caliperPaint: 'wheel', neon: 'side', neonEngine: 'side', neonTrunk: 'side', tint: 'side', spoilerPaint: 'spoiler',
+  brakes: 'wheel', caliperPaint: 'wheel', neon: 'neon', neonEngine: 'engine', neonTrunk: 'trunk', neonCabin: 'doors', neonFrame: 'doors',
+  engine: 'engine', enginePaint: 'engine', audioPaint: 'trunk', doorStyle: 'doors', hydraulics: 'side', tint: 'side', spoilerPaint: 'spoiler',
   mirrorPaint: 'mirror', roofPaint: 'top', carbonHood: 'hood', carbonTrunk: 'spoiler', vinyls: 'side',
   'decal-hood': 'hood', 'decal-windshield': 'windscreen', 'decal-rearWindow': 'rearScreen', 'decal-doorLeft': 'side',
   'decal-quarterLeft': 'side', 'decal-doorRight': 'right', 'decal-quarterRight': 'right',
 };
+const shotFor = (focus) => SHOT_FOR[focus] ?? (focus?.startsWith('audio') ? 'trunk' : null);
+
+/** How the car poses for a choice, as the game shows it: the trunk open for the audio, the lights out for neon. */
+function poseFor(focus = '') {
+  return {
+    trunk: focus.startsWith('audio') || focus === 'neonTrunk',
+    hood: ['engine', 'enginePaint', 'neonEngine'].includes(focus),
+    doors: ['doorStyle', 'neonCabin', 'neonFrame'].includes(focus),
+    dark: focus.startsWith('neon'),
+    bounce: focus === 'hydraulics',
+  };
+}
+const POSES = [['doors', 'planner.view.doors'], ['hood', 'planner.view.hood'], ['trunk', 'planner.view.trunk']];
+
 const PRESETS = [['hero', 'planner.view.angle'], ['front', 'planner.view.front'], ['side', 'planner.view.side'], ['rear', 'planner.view.rear'], ['top', 'planner.view.top']];
 
 const LIGHT = 'nfsu2-stage-light';
@@ -43,7 +62,7 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const canCopyPictures = () => typeof window.ClipboardItem === 'function' && !!navigator.clipboard?.write;
 
-function Car3d({ car3d, planner, keys, focus, shot, garage, own, onPick, onFail }) {
+function Car3d({ car3d, planner, keys, focus, shot, garage, own, pose, onPick, onFail }) {
   const { t } = useI18n();
   const canvas = useRef(null);
   const view = useRef(null);
@@ -131,7 +150,7 @@ function Car3d({ car3d, planner, keys, focus, shot, garage, own, onPick, onFail 
   useEffect(() => {
     let alive = true;
     setBusy(true);
-    Promise.all([car3d.scene(planner, keys), car3d.skin(planner, keys)])
+    Promise.all([car3d.scene(planner, keys, null, pose), car3d.skin(planner, keys)])
       .then(([groups, skin]) => {
         if (!alive || !view.current) return;
         let game = own ? null : car3d.game;
@@ -148,12 +167,37 @@ function Car3d({ car3d, planner, keys, focus, shot, garage, own, onPick, onFail 
         view.current.scene.garage = garage;
         view.current.setRoom(garage ? car3d.room : null, bounds(groups));
         view.current.setFloor(bounds(groups), look.current.colours.neon);
+        const { neons, headlight } = look.current.colours;
+        view.current.scene.neon = neons.neon;
+        view.current.scene.lampTint = headlight ? headlight.map((v) => (v / 255) * 1.5 + 0.04) : [0.6, 0.63, 0.74];
         draw();
         setBusy(false);
       })
       .catch((error) => { if (alive) onFail(error); });
     return () => { alive = false; };
-  }, [car3d, keys.join(), garage, own]);
+  }, [car3d, keys.join(), garage, own, pose.doors, pose.hood, pose.trunk]);
+
+  // Lights out and the hydraulics need no new car, only a new picture.
+  useEffect(() => {
+    if (!view.current) return;
+    Object.assign(view.current.scene, { dark: pose.dark, bounce: pose.bounce });
+    if (look.current) draw();
+  }, [pose.dark, pose.bounce]);
+
+  // Spinners turn, neon pulses and hydraulics bounce while the picture is on screen, unless motion is unwanted.
+  useEffect(() => {
+    if (busy || calm()) return undefined;
+    let frame = 0;
+    const step = (now) => {
+      if (view.current?.moving() && look.current) {
+        view.current.scene.time = now / 1000;
+        draw();
+      }
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [busy]);
 
   // The camera glides to the part being chosen.
   useEffect(() => {
@@ -161,7 +205,7 @@ function Car3d({ car3d, planner, keys, focus, shot, garage, own, onPick, onFail 
     const clicked = !shot.name && stay.current === focus;
     if (!clicked) stay.current = null;
     if (clicked) return;
-    const [azimuth, elevation, distance, centre] = SHOTS[shot.name ?? SHOT_FOR[focus] ?? 'hero'];
+    const [azimuth, elevation, distance, centre] = SHOTS[shot.name ?? shotFor(focus) ?? 'hero'];
     const camera = view.current.camera;
     const from = { azimuth: camera.azimuth, elevation: camera.elevation, distance: camera.distance, centre: [...camera.centre] };
     // The short way round.
@@ -252,7 +296,15 @@ export default function Stage({ state, car3d, keys, focus, error, onPick, onFail
     localStorage.setItem(LIGHT, garage ? 'studio' : 'garage');
     setGarage(!garage);
   };
-  useEffect(() => setShot((s) => (s.name ? { name: null } : s)), [focus]);
+  // Each choice poses the car anew; the buttons change the pose until the next choice.
+  const [pose, setPose] = useState(() => poseFor(focus));
+  useEffect(() => {
+    setShot((s) => (s.name ? { name: null } : s));
+    setPose(poseFor(focus));
+  }, [focus]);
+  const flip = (part) => setPose((p) => ({ ...p, [part]: !p[part] }));
+  const hydraulics = state.planner.current(state.planner.item('hydraulics'), keys);
+  const bounces = !!hydraulics?.level;
   const pick = () => (canPickFolder() ? state.pickFolder() : input.current.click());
   const shown = error ? null : car3d;
 
@@ -260,11 +312,14 @@ export default function Stage({ state, car3d, keys, focus, error, onPick, onFail
     <div className={`stage ${shown && garage ? 'stage-garage' : ''}`}>
       {shown ? (
         <>
-          <Car3d key={shown.carId} car3d={shown} planner={state.planner} keys={keys} focus={focus} shot={shot} garage={garage} own={own} onPick={onPick} onFail={onFail} />
+          <Car3d key={shown.carId} car3d={shown} planner={state.planner} keys={keys} focus={focus} shot={shot} garage={garage} own={own} pose={pose} onPick={onPick} onFail={onFail} />
           <div className="stage-views" role="group" aria-label={t('planner.view.label')}>
             {PRESETS.map(([name, label]) => <button type="button" key={name} className="stage-button" onClick={() => setShot({ name })}>{t(label)}</button>)}
             <button type="button" className="stage-button" aria-pressed={garage} onClick={light}>{t('planner.view.garage')}</button>
             {shown.game && <button type="button" className="stage-button" aria-pressed={!own} onClick={shade}>{t('planner.view.gameShader')}</button>}
+            {POSES.map(([part, label]) => <button type="button" key={part} className="stage-button" aria-pressed={pose[part]} onClick={() => flip(part)}>{t(label)}</button>)}
+            {garage && <button type="button" className="stage-button" aria-pressed={pose.dark} onClick={() => flip('dark')}>{t('planner.view.lightsOff')}</button>}
+            {bounces && <button type="button" className="stage-button" aria-pressed={pose.bounce} onClick={() => flip('bounce')}>{t('planner.view.bounce')}</button>}
             <button type="button" className="stage-button" onClick={state.closeFolder}>{t('planner.closeFolder')}</button>
           </div>
         </>

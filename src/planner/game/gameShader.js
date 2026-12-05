@@ -224,8 +224,8 @@ export function lightMaterials(b) {
   return { materials, ofPart, glossOf };
 }
 
-const PAINT_ITEM = { skin: 'paint', spoiler: 'spoilerPaint', mirror: 'mirrorPaint', roof: 'roofPaint', rim: 'rimPaint', caliper: 'caliperPaint', exhaust: 'exhaustPaint', glass: 'tint' };
-const FOLLOWS_BODY = new Set(['spoiler', 'mirror', 'roof']);
+const PAINT_ITEM = { skin: 'paint', spoiler: 'spoilerPaint', mirror: 'mirrorPaint', roof: 'roofPaint', rim: 'rimPaint', caliper: 'caliperPaint', exhaust: 'exhaustPaint', glass: 'tint', audio: 'audioPaint', engine: 'enginePaint' };
+const FOLLOWS_BODY = new Set(['spoiler', 'mirror', 'roof', 'audio']);
 
 /**
  * The light material of a group of triangles: the one the chosen paint names, else the one that goes

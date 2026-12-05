@@ -7,6 +7,7 @@ import { DECAL_PLACES } from '../model.js';
 import { platformModels } from './garage.js';
 import { openGameShader } from './gameShader.js';
 import * as nfs from './nfs.js';
+import { boxOf, hinge, readAnimations, topAt } from './poses.js';
 
 const MATERIALS = {
   CARSKIN: { colour: null, mirror: 0.3 },
@@ -37,7 +38,10 @@ const MATERIALS = {
   MOLDINGS: { colour: [30, 31, 33] },
   EXHAUST_TIP: { colour: [160, 164, 170], mirror: 0.35 },
   DULLENGINE: { colour: [74, 76, 80], mirror: 0.12 },
+  HOSES: { colour: [52, 54, 58], mirror: 0.2 }, // painted with the engine paint
 };
+// Shaders without a name of their own in the trunk and engine bay: carpet and lining.
+const LINING = { colour: [44, 45, 48], mirror: 0.03 };
 const SHADERS = new Map([
   ...Object.keys(MATERIALS).map((n) => [nfs.nameHash(n), n]),
   // Two shaders whose names are not known: they are told apart by where they lie on the models.
@@ -50,6 +54,8 @@ const LAMP_PICTURES = new Map(['HEADLIGHT', 'BRAKELIGHT'].flatMap((lamp) => ['LE
 // The stand-in between two tail lamps shows the strip of the dealer's lamps.
 const MIDDLE_PICTURE = 0x7521dd8e;
 // Decal layout models name a numbered stand-in picture per position.
+// Decals that move with an opening part.
+const DECAL_HINGES = { hood: 'hood', doorLeft: 'doorLeft', doorRight: 'doorRight' };
 const DECAL_QUADS = new Map(Array.from({ length: 8 }, (_, i) => [nfs.nameHash(`DUMMY_DECAL${i + 1}`), i]));
 const ON_WINDOW = new Set(['windshield', 'rearWindow']);
 const METALS = new Set(['ALUMINUM', 'CHROME', 'MAGSILVER', 'MAGCHROME', 'MAGGUNMETAL', 'USER_RIMS']);
@@ -57,6 +63,48 @@ const MARKER = {
   spoiler: nfs.nameHash('SPOILER'), roofScoop: nfs.nameHash('ROOF_SCOOP'), mirrorLeft: 0x9b971511, mirrorRight: 0x0ee87ec4,
   exhaustLeft: nfs.nameHash('LEFT_EXHAUST'), exhaustRight: nfs.nameHash('RIGHT_EXHAUST'),
 };
+
+// Where the twelve audio components of a trunk layout sit (slots 35 to 46).
+const AUDIO_MARKERS = Array.from({ length: 12 }, (_, i) => nfs.nameHash(`MARKER_AUDIO_COMP_${i}`));
+// Neon tubes run from a START to an END marker: under the car on the bumpers, skirts and widebody kits,
+// in the cabin on the body, in the engine bay on the engine, in the trunk on its audio layout.
+const NEON_TUBES = {
+  under: ['FRONT', 'SIDE', 'REAR'].flatMap((side) => Array.from({ length: 3 }, (_, i) => [nfs.nameHash(`${side}_NEON_${i}_START`), nfs.nameHash(`${side}_NEON_${i}_END`)])),
+  cabin: Array.from({ length: 6 }, (_, i) => [nfs.nameHash(`CABIN_NEON_START_${i}`), nfs.nameHash(`CABIN_NEON_END_${i}`)]),
+  engine: Array.from({ length: 8 }, (_, i) => [nfs.nameHash(`ENGINE_NEON_START_${i}`), nfs.nameHash(`ENGINE_NEON_END_${i}`)]),
+  trunk: Array.from({ length: 4 }, (_, i) => [nfs.nameHash(`MARKER_TRUNK_NEON_START_${i}`), nfs.nameHash(`MARKER_TRUNK_NEON_END_${i}`)]),
+};
+// Which of the six cabin tubes each cabin frame lights. The game's own choice is not known; this
+// spreads them from the middle out.
+const CABIN_FRAMES = [[0, 3], [1, 2], [1, 2, 4, 5], [0, 1, 2, 3, 4, 5]];
+// Subwoofers name no model of their own: the brands come in the order of the speaker models.
+const SUB_BRANDS = ['KICKER', 'MTX', 'JL AUDIO', 'CLARION', 'NFSU'];
+
+/** A glowing tube from `a` to `b` as triangles: six sides, `r` thick. */
+function tube(a, b, r = 0.011) {
+  const d = [0, 1, 2].map((i) => b[i] - a[i]);
+  const length = Math.hypot(...d) || 1;
+  const u = d.map((v) => v / length);
+  const helper = Math.abs(u[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+  const cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+  const side = cross(u, helper).map((v, _, all) => v / Math.hypot(...all));
+  const up = cross(side, u);
+  const ring = Array.from({ length: 6 }, (_, k) => {
+    const t = (k / 6) * Math.PI * 2;
+    return [0, 1, 2].map((i) => side[i] * Math.cos(t) + up[i] * Math.sin(t));
+  });
+  const position = [], normal = [], uv = [];
+  for (let k = 0; k < 6; k++) {
+    const n0 = ring[k], n1 = ring[(k + 1) % 6];
+    const p = (end, n) => [0, 1, 2].map((i) => end[i] + n[i] * r);
+    for (const [end, n] of [[a, n0], [b, n0], [b, n1], [a, n0], [b, n1], [a, n1]]) {
+      position.push(...p(end, n));
+      normal.push(...n);
+      uv.push(0, 0);
+    }
+  }
+  return { position: new Float32Array(position), normal: new Float32Array(normal), uv: new Float32Array(uv) };
+}
 
 /** Moves a point of a part onto a mount point. */
 const onMarker = (m) => (p, n) => [
@@ -114,15 +162,18 @@ export async function openCar3d(source, data, carId) {
   const mounts = nfs.markers(own.block(nfs.nameHash(`${carId}_BASE_A`)) ?? new Uint8Array(0));
 
   /** Triangle groups of one model: {position, normal, uv, colour, mirror, texture, role, carbon, cut, tag}. */
-  function add(groups, found, { tag, paint = 'skin', carbon = false, move, lamps, wheel, tips }) {
+  function add(groups, found, { tag, paint = 'skin', carbon = false, move, lamps, wheel, tips, pictured, lining, spin, hinged = null }) {
     if (!found) return;
     for (const g of found.groups) {
       const kind = SHADERS.get(g.shader);
       if (wheel && kind === 'PLAINNOTHING') continue;
-      let material = MATERIALS[kind] ?? { colour: [22, 23, 25] };
-      let texture = material.textured ? picture(g.texture) : null;
+      let material = MATERIALS[kind] ?? (lining ? LINING : { colour: [22, 23, 25] });
+      // Audio components wear the brands' picture over their own material.
+      let texture = material.textured || pictured ? picture(g.texture) : null;
+      if (pictured && texture && !material.textured) material = { ...material, colour: [228, 228, 230] };
       let role = null;
       if (kind === 'CARSKIN' || kind === 'PAINTED' || kind === 'MIRROR' || material.carbon) role = paint;
+      else if (kind === 'HOSES') role = 'engine';
       else if (kind === 'EXHAUST_TIP') role = 'exhaust';
       else if (kind === 'CALIPER') role = 'caliper';
       else if (kind === 'WINDSHIELD') role = 'glass';
@@ -138,11 +189,11 @@ export async function openCar3d(source, data, carId) {
         role = lamps.role;
       }
       // The woven lining inside a headlight is its reflector, not a carbon panel of the body.
-      const lining = lamps?.role === 'lamp' && material.carbon;
-      if (lining) role = 'reflector';
+      const lamp = lamps?.role === 'lamp' && material.carbon;
+      if (lamp) role = 'reflector';
       const shape = shapeOf(found, g, move);
       if (!shape) continue;
-      groups.push({ ...shape, colour: (!texture && material.bare) || material.colour || [128, 130, 134], mirror: material.mirror ?? 0.04, texture, role, carbon: !lining && (carbon || !!material.carbon), cut: !!material.cut, glass: !!material.glass, tag, kind });
+      groups.push({ ...shape, colour: (!texture && material.bare) || material.colour || [128, 130, 134], mirror: material.mirror ?? 0.04, texture, role, carbon: !lamp && (carbon || !!material.carbon), cut: !!material.cut, glass: !!material.glass, tag, kind, hinged, ...(spin && { spin }) });
     }
   }
 
@@ -185,13 +236,97 @@ export async function openCar3d(source, data, carId) {
     if (suffix) return add(groups, model(own, extend(key, suffix)), options);
     for (const side of ['_LEFT_A', '_RIGHT_A']) add(groups, model(own, extend(key, side)), options);
   }
+  /** The model of a part of the car and its markers, or nulls. */
+  function ownModel(key, suffixes = ['_A', '_UNLIT_A', '_B']) {
+    const suffix = suffixes.find((s) => own.entries.has(extend(key, s)));
+    if (!suffix) return { found: null, marks: new Map() };
+    return { found: model(own, extend(key, suffix)), marks: nfs.markers(own.block(extend(key, suffix))) };
+  }
+
+  // How the parts open; a car without the file opens them by plain hinges.
+  let animations = new Map();
+  const turnOf = (name, fallback) => animations.get(name) ?? fallback;
+
+  /** Opens the hinged groups: {hood, trunk, doors} say which; `style` is the door style's name. */
+  function openUp(groups, pose, parts, kit, style) {
+    const moves = {};
+    if (pose.trunk) {
+      const { found } = ownModel(parts.trunk, ['_A', '_B']);
+      if (found) {
+        const { high } = boxOf(found);
+        const { axis, angle } = turnOf('TRUNK_REG', { axis: [0, 1, 0], angle: 1.2 });
+        moves.trunk = hinge(axis, angle, [high[0], 0, topAt(found, high[0]) ?? high[2]]);
+      }
+    }
+    if (pose.hood) {
+      const { found } = ownModel(parts.hood, ['_A', '_B']);
+      if (found) {
+        const { low, high } = boxOf(found);
+        const { axis, angle } = turnOf('HOOD_REG', { axis: [0, -1, 0], angle: 0.8 });
+        moves.hood = hinge(axis, angle, [low[0], 0, topAt(found, low[0]) ?? high[2]]);
+      }
+    }
+    if (pose.doors) {
+      for (const [side, door, sign] of [['LEFT', parts.doors[0], 1], ['RIGHT', parts.doors[1], -1]]) {
+        const { found } = ownModel(door, ['_A', '_B']);
+        if (!found) continue;
+        const { low, high } = boxOf(found);
+        const name = style === 'SCISSOR' || style === 'SUICIDE' ? `${side}_DOOR_${style}` : kit ? `${side}_DOOR_WIDE${kit}` : `${side}_DOOR_REG`;
+        const { axis, angle } = turnOf(name, turnOf(`${side}_DOOR_REG`, { axis: [0, 0, -sign], angle: 0.65 }));
+        // Upward doors turn about the lower front, the others about their front or back edge.
+        const upward = Math.abs(axis[1]) > 0.7;
+        const x = style === 'SUICIDE' && !upward ? low[0] : high[0];
+        const y = sign > 0 ? high[1] : low[1];
+        moves[side === 'LEFT' ? 'doorLeft' : 'doorRight'] = hinge(axis, angle, [x, y, upward ? low[2] + 0.3 * (high[2] - low[2]) : 0]);
+      }
+    }
+    for (const g of groups) {
+      const move = moves[g.hinged];
+      if (!move) continue;
+      const { position, normal } = g;
+      for (let i = 0; i < position.length; i += 3) {
+        const [p, n] = move([position[i], position[i + 1], position[i + 2]], [normal[i], normal[i + 1], normal[i + 2]]);
+        position.set(p, i);
+        normal.set(n, i);
+      }
+    }
+  }
+
+  /** The audio components of a trunk layout on their markers. */
+  async function addAudio(groups, keys, marks) {
+    const pack = await geometry('AUDIO');
+    if (!pack) return;
+    const list = data.shared.AUDIO;
+    for (let i = 0; i < AUDIO_MARKERS.length; i++) {
+      const mount = marks.get(AUDIO_MARKERS[i]);
+      const entry = mount && list.find((e) => e.k === keys[35 + i]);
+      if (!entry) continue;
+      const sub = entry.n.match(/^(.*) SUB - (\d+) INCH$/);
+      const brand = sub ? SUB_BRANDS.indexOf(sub[1]) : -1;
+      const named = (suffix) => (brand >= 0 ? nfs.nameHash(`AUDIO_COMP_SPEAKER${brand}_${sub[2]}${suffix}`) : extend(entry.k, suffix));
+      for (const suffix of ['_A', '_PAINT_A']) {
+        add(groups, model(pack, named(suffix)), { tag: 'audio', paint: 'audio', pictured: true, move: onMarker(mount) });
+      }
+    }
+  }
+
+  /** Neon tubes between the START and END markers of `marks`; `zone` is the neon item they shine in. */
+  function addNeon(groups, marks, pairs, zone, hinged = null) {
+    for (const [start, end] of pairs) {
+      const a = marks.get(start), b = marks.get(end);
+      if (!a || !b) continue;
+      groups.push({ ...tube(a.slice(12, 15), b.slice(12, 15)), colour: [255, 255, 255], mirror: 0, texture: null, role: 'neon', zone, carbon: false, cut: false, glass: false, tag: 'neon', hinged });
+    }
+  }
 
   /**
    * The triangle groups of a planned car. With `only`, just the parts of that item (for its picture:
-   * one wheel, one mirror).
+   * one wheel, one mirror). `pose` opens {doors, hood, trunk}.
    */
-  async function scene(planner, keys, only) {
+  async function scene(planner, keys, only, pose = {}) {
     const groups = [];
+    const lit = (id) => (only ? null : planner.current(planner.item(id), keys)?.rgb);
+    const glows = (id) => { const rgb = lit(id); return !!rgb && rgb !== '000000'; };
     const want = (tag) => !only || only === tag || only === 'widebody' || only === 'vinyl';
     const kit = planner.kitOf(keys);
     const kitCarbon = carbonChosen(planner, keys, 'carbonBody');
@@ -200,14 +335,28 @@ export async function openCar3d(source, data, carId) {
     if (!only || only === 'widebody' || only === 'vinyl') {
       add(groups, base, {});
       for (const name of ['KIT00_ROOF', 'KIT00_ATTACHMENT1', 'KIT00_ATTACHMENT2']) add(groups, model(own, ownKey(name)), {});
-      addOwn(groups, keys[10], { carbon: carbonChosen(planner, keys, 'carbonTrunk') });
+      addOwn(groups, keys[10], { carbon: carbonChosen(planner, keys, 'carbonTrunk'), hinged: 'trunk' });
       if (kit) addOwn(groups, keys[6], { tag: 'widebody', carbon: kitCarbon });
       else {
         for (const name of ['KIT00_FENDER', 'KIT00_QUARTER']) add(groups, model(own, ownKey(name)), {});
         addOwn(groups, keys[5], {});
       }
-      addOwn(groups, keys[17], { carbon: doorCarbon });
-      addOwn(groups, keys[18], { carbon: doorCarbon });
+      addOwn(groups, keys[17], { carbon: doorCarbon, hinged: 'doorLeft' });
+      addOwn(groups, keys[18], { carbon: doorCarbon, hinged: 'doorRight' });
+      // What only shows with a part open: the inside of the doors and their sills, the trunk floor.
+      if (pose.doors) {
+        addOwn(groups, keys[19], { hinged: 'doorLeft', lining: true });
+        addOwn(groups, keys[20], { hinged: 'doorRight', lining: true });
+        addOwn(groups, keys[21], { lining: true });
+        addOwn(groups, keys[22], { lining: true });
+      }
+      if (pose.trunk) {
+        addOwn(groups, keys[26], { lining: true });
+        const layout = ownModel(keys[34]);
+        add(groups, layout.found, { tag: 'audio', paint: 'audio', lining: true });
+        await addAudio(groups, keys, layout.marks);
+        if (glows('neonTrunk')) addNeon(groups, layout.marks, NEON_TUBES.trunk, 'neonTrunk');
+      }
     }
 
     if (!kit) {
@@ -215,10 +364,8 @@ export async function openCar3d(source, data, carId) {
         if (want(id)) addOwn(groups, keys[slot], { tag: id, carbon: kitCarbon });
       }
     }
-    if (want('hood')) {
-      const hood = chosen(planner, keys, 'hood');
-      addOwn(groups, hood.model, { tag: 'hood', carbon: hood.carbon || carbonChosen(planner, keys, 'carbonHood') });
-    }
+    const hood = chosen(planner, keys, 'hood');
+    if (want('hood')) addOwn(groups, hood.model, { tag: 'hood', carbon: hood.carbon || carbonChosen(planner, keys, 'carbonHood'), hinged: 'hood' });
     for (const [id, cls] of [['headlights', 14], ['taillights', 15]]) {
       if (!want(id)) continue;
       const lamp = chosen(planner, keys, id);
@@ -226,7 +373,22 @@ export async function openCar3d(source, data, carId) {
       const lamps = lamp.entry?.tx ? { key: lamp.entry.tx, stock: stock ?? lamp.entry.tx, role: id === 'headlights' ? 'lamp' : null } : null;
       addOwn(groups, lamp.model, { tag: id, lamps });
     }
-    if (only === 'engine') addOwn(groups, chosen(planner, keys, 'engine').model, { tag: 'engine' });
+    if (only === 'engine' || (!only && pose.hood)) {
+      const engine = chosen(planner, keys, 'engine').model;
+      addOwn(groups, engine, { tag: 'engine', lining: true });
+      if (!only) {
+        addOwn(groups, keys[25], { tag: 'engine', lining: true });
+        if (glows('neonEngine')) addNeon(groups, ownModel(engine).marks, NEON_TUBES.engine, 'neonEngine');
+      }
+    }
+    if (!only) {
+      // Under the car: the tubes of the bumpers and skirts, or of the widebody kit.
+      if (glows('neon')) for (const slot of kit ? [6] : [1, 11, 2]) addNeon(groups, ownModel(keys[slot]).marks, NEON_TUBES.under, 'neon');
+      if (glows('neonCabin')) {
+        const frame = Math.max(0, planner.options(planner.item('neonFrame'), keys).indexOf(planner.current(planner.item('neonFrame'), keys)));
+        addNeon(groups, mounts, (CABIN_FRAMES[frame] ?? CABIN_FRAMES[0]).map((i) => NEON_TUBES.cabin[i]), 'neonCabin');
+      }
+    }
 
     if (want('spoiler')) {
       const spoiler = chosen(planner, keys, 'spoiler');
@@ -234,7 +396,7 @@ export async function openCar3d(source, data, carId) {
       else {
         const pack = await geometry(car.spoiler);
         const mount = mounts.get(MARKER.spoiler);
-        if (mount) add(groups, model(pack, extend(spoiler.model, '_A')), { tag: 'spoiler', paint: 'spoiler', carbon: spoiler.carbon, move: onMarker(mount) });
+        if (mount) add(groups, model(pack, extend(spoiler.model, '_A')), { tag: 'spoiler', paint: 'spoiler', carbon: spoiler.carbon, move: onMarker(mount), hinged: car.spoiler === 'SPOILER_HATCH' ? 'trunk' : null });
       }
     }
     if (want('roofScoop')) {
@@ -287,11 +449,19 @@ export async function openCar3d(source, data, carId) {
           const middle = middleY(found);
           return (p, n) => [[p[0] * -side + x, (p[1] - middle) * -side + y - side * inward, p[2] + z], [n[0] * -side, n[1] * -side, n[2]]];
         };
-        if (want('rims') && only !== 'brakes') add(groups, wheelModel, { tag: 'rims', wheel: true, move: turn(wheelModel, 0.01) });
+        if (want('rims') && only !== 'brakes') {
+          add(groups, wheelModel, { tag: 'rims', wheel: true, move: turn(wheelModel, 0.01) });
+          // A spinner's face is a model of its own that keeps turning.
+          add(groups, model(rimPack, extend(rim.model, '_SPIN_A')), { tag: 'rims', wheel: true, move: turn(wheelModel, 0.01), spin: [x, y, z] });
+        }
         if (want('brakes') && only !== 'rims') add(groups, brakeModel, { tag: 'brakes', move: turn(brakeModel, 0.07) });
       }
     }
-    if (!only) addDecals(groups, planner, keys);
+    if (!only) {
+      addDecals(groups, planner, keys);
+      const style = planner.current(planner.item('doorStyle'), keys)?.name;
+      openUp(groups, pose, { trunk: keys[10], hood: hood.model, doors: [keys[17], keys[18]] }, kit, style);
+    }
     return groups;
   }
 
@@ -314,7 +484,7 @@ export async function openCar3d(source, data, carId) {
         // A hair above the paint, or the two surfaces flicker through each other.
         const lift = (p, n) => [p.map((v, i) => v + n[i] * 0.004), n];
         const shape = shapeOf(found, g, lift);
-        if (shape) groups.push({ ...shape, colour: [255, 255, 255], mirror: 0.06, texture, role: null, carbon: false, cut: true, glass: false, tag: 'decals', place: place.id, spot: DECAL_QUADS.get(g.texture) });
+        if (shape) groups.push({ ...shape, colour: [255, 255, 255], mirror: 0.06, texture, role: null, carbon: false, cut: true, glass: false, tag: 'decals', place: place.id, spot: DECAL_QUADS.get(g.texture), hinged: DECAL_HINGES[place.id] ?? null });
       }
     }
   }
@@ -339,6 +509,8 @@ export async function openCar3d(source, data, carId) {
 
   // Where the folder holds the program too, its car shader draws the car.
   const game = await openGameShader(source).catch(() => null);
+
+  animations = await source.read(`CARS/${carId}/PARTS_ANIMATIONS.bin`).then(readAnimations).catch(() => new Map());
 
   // And the garage it stands in.
   const room = await source.read('FRONTEND/PLATFORMS/Crib01.BIN').then(platformModels).catch(() => null);

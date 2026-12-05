@@ -345,4 +345,9 @@ export default {
   'planner.view.garage': 'Garage',
   'planner.view.gameShader': 'Shader du jeu',
   'planner.view.top': 'Haut',
+  'planner.view.doors': 'Portes',
+  'planner.view.hood': 'Capot',
+  'planner.view.trunk': 'Coffre',
+  'planner.view.lightsOff': 'Éteindre',
+  'planner.view.bounce': 'Rebondir',
 };

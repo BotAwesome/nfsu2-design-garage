@@ -30,6 +30,7 @@ uniform vec3 eye; uniform vec3 colour; uniform float mirror; uniform float metal
 uniform bool textured; uniform bool cut; uniform bool carbon; uniform bool glass; uniform int floorKind;
 uniform sampler2D picture;
 uniform bool garage; uniform float emit;
+uniform bool glowing; uniform float dim; uniform vec3 lampTint; uniform vec3 under;
 out vec4 result;
 ${ROOM}float noise(vec3 p) { return fract(sin(dot(p, vec3(12.99, 78.23, 37.72))) * 43758.55); }
 void main() {
@@ -41,13 +42,18 @@ void main() {
     top = mix(top, vec3(0.3, 0.22, 0.1), smoothstep(0.7, 0.88, d));
     top = mix(top, vec3(0.03, 0.025, 0.018), smoothstep(0.885, 0.9, d));
     float a = 1.0 - smoothstep(0.985, 1.0, d);
-    result = vec4(top * a, a);
+    result = vec4(top * dim * a, a);
     return;
   }
   if (floorKind > 0) {
     float d = length(vUv);
     float a = floorKind == 1 ? 0.75 * (1.0 - smoothstep(0.45, 1.0, d)) : 0.85 * exp(-pow((d - 0.62) / 0.24, 2.0)) * (1.0 - smoothstep(0.9, 1.0, d));
     result = vec4(colour * a, a);
+    return;
+  }
+  /* A neon tube is all light. */
+  if (glowing) {
+    result = vec4(colour, 1.0);
     return;
   }
   vec3 view = normalize(eye - vPoint);
@@ -71,6 +77,8 @@ void main() {
     vec3 body = base * (1.0 - 0.45 * metal);
     vec3 lit = vec3(0.34) + vec3(0.88, 0.8, 0.64) * max(dot(n, sun), 0.0) + vec3(0.34, 0.26, 0.16) * max(dot(n, side), 0.0)
       + vec3(0.95, 0.62, 0.16) * max(-n.z + 0.25, 0.0) * smoothstep(1.3, 0.05, vPoint.z);
+    /* Lights out leaves the neon under the car. */
+    lit = lit * dim + under * max(-n.z + 0.35, 0.0) * smoothstep(0.9, 0.0, vPoint.z);
     vec3 c = body * lit;
     c += metal * base * (pow(max(dot(n, normalize(view + sun)), 0.0), 14.0) * 0.7 + (noise(floor(vPoint * 420.0)) - 0.5) * 0.1);
     c += vec3(1.0, 0.86, 0.55) * pow(max(dot(n, normalize(view + sun)), 0.0), 38.0) * mirror * 2.4
@@ -85,7 +93,7 @@ void main() {
       return;
     }
     c += seen * mix(vec3(coat), base * 1.4 + coat, metal * 0.7);
-    c = mix(c, texel.rgb * 4.2 + vec3(0.6, 0.63, 0.74), emit);
+    c = mix(c, texel.rgb * 4.2 + lampTint, emit);
     /* Highlights roll off instead of burning out. */
     c = mix(c, 1.0 - exp(-c * 1.35), step(0.75, max(c.r, max(c.g, c.b))));
     result = vec4(c * alpha, alpha);
@@ -111,11 +119,11 @@ void main() {
 
 /* What the game's shader asks its host for: the picture around the car and the surface itself. */
 const GAME_HOST = `uniform vec3 colour; uniform bool textured; uniform bool cut; uniform bool carbon; uniform bool glass; uniform bool garage; uniform bool window; uniform bool mapped;
-uniform sampler2D picture; uniform samplerCube around; uniform float sheen; uniform bool skinned;
+uniform sampler2D picture; uniform samplerCube around; uniform float sheen; uniform bool skinned; uniform float dim;
 ${ROOM}
 vec4 environment(vec3 r) {
   /* The game's own garage, looked up the way the camera sees it. */
-  if (mapped) return vec4(texture(around, r).rgb, 1.0);
+  if (mapped) return vec4(texture(around, r).rgb * dim, 1.0);
   r = normalize(r);
   vec3 studio = vec3(r.z < 0.0 ? 0.04 : 0.2 + 0.7 * exp(-pow((r.z - 0.28) / 0.16, 2.0)) + 0.35 * exp(-pow((r.z - 0.85) / 0.2, 2.0)));
   /* The game's own surroundings are dim: the shader multiplies them up. */
@@ -124,7 +132,7 @@ vec4 environment(vec3 r) {
      lamps over it. */
   if (window) return vec4(mix(vec3(0.46, 0.36, 0.31), vec3(0.46, 0.34, 0.18), smoothstep(0.4, 0.8, r.z)) * smoothstep(-0.25, 0.02, r.z), 1.0);
   vec3 above = vec3(0.2, 0.17, 0.12) * smoothstep(0.12, 0.7, r.z);
-  return vec4(clamp(room(r) * 0.06 + above, 0.0, 1.0), 1.0);
+  return vec4(clamp(room(r) * 0.06 + above, 0.0, 1.0) * dim, 1.0);
 }
 vec4 surface(vec2 uv) {
   vec4 texel = textured ? texture(picture, uv) : vec4(1.0);
@@ -140,15 +148,16 @@ vec4 surface(vec2 uv) {
 }
 vec4 finish(vec4 c) { return glass || window ? vec4(c.rgb * c.a, c.a) : vec4(c.rgb, 1.0); }`;
 
+// Judged by the game's garage: white paint stays white under the lamp, the yellow floor lights it
+// from below. `dim` turns the garage down for the neon; `under` is the neon's light from below (0 to 1).
+const garageLights = (dim, under) => harmonics({ ambient: [0.1, 0.1, 0.11].map((v) => v * dim), lights: [
+  { from: [0.12, -0.1, 1], colour: [0.82, 0.8, 0.74].map((v) => v * dim), glint: 0.8 * dim },
+  { from: [0.8, -0.45, 0.2], colour: [0.16, 0.15, 0.13].map((v) => v * dim), glint: 0.3 * dim },
+  { from: [-0.5, 0.75, 0.25], colour: [0.12, 0.11, 0.1].map((v) => v * dim), glint: 0.2 * dim },
+  { from: [0, 0, -1], colour: [0.3, 0.24, 0.06].map((v, i) => v * dim + under[i]) },
+] });
 const LIGHTS = {
-  // Judged by the game's garage: white paint stays white under the lamp, the yellow floor lights it
-  // from below.
-  garage: harmonics({ ambient: [0.1, 0.1, 0.11], lights: [
-    { from: [0.12, -0.1, 1], colour: [0.82, 0.8, 0.74], glint: 0.8 },
-    { from: [0.8, -0.45, 0.2], colour: [0.16, 0.15, 0.13], glint: 0.3 },
-    { from: [-0.5, 0.75, 0.25], colour: [0.12, 0.11, 0.1], glint: 0.2 },
-    { from: [0, 0, -1], colour: [0.3, 0.24, 0.06] },
-  ] }),
+  garage: garageLights(1, [0, 0, 0]),
   studio: harmonics({ ambient: [0.36, 0.36, 0.37], lights: [
     { from: [0.45, -0.55, 0.75], colour: [0.6, 0.6, 0.6], glint: 0.8 },
     { from: [-0.4, 0.6, 0.35], colour: [0.34, 0.34, 0.36], glint: 0.3 },
@@ -168,18 +177,23 @@ void main() {
 const ROOM_FRAGMENT = `#version 300 es
 precision highp float;
 in vec2 vUv; in vec4 vTint;
-uniform sampler2D picture; uniform bool through;
+uniform sampler2D picture; uniform bool through; uniform float dim;
 out vec4 result;
 void main() {
   vec4 texel = texture(picture, vUv);
   float a = through ? clamp(texel.a * vTint.a * 2.0, 0.0, 1.0) : 1.0;
-  result = vec4(min(texel.rgb * vTint.rgb * 2.0, 1.0) * a, a);
+  result = vec4(min(texel.rgb * vTint.rgb * 2.0, 1.0) * dim * a, a);
 }`;
 const PLATFORM_TOP = 0.2; // how high the turntable's top lies above the garage floor
 
 const unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const times = (a, b) => a.map((row) => [0, 1, 2, 3].map((j) => row[0] * b[0][j] + row[1] * b[1][j] + row[2] * b[2][j] + row[3] * b[3][j]));
+const columns = (rows) => [0, 1, 2, 3].flatMap((column) => rows.map((r) => r[column]));
+/** How strongly a pulsing neon shines at a time in seconds, 0.2 to 1. */
+export const pulseAt = (time) => 0.6 + 0.4 * Math.sin(time * 4.2);
+const WHEELS = new Set(['rims', 'brakes']);
 
 /** The box around some groups: {low, high}. */
 export function bounds(groups) {
@@ -240,7 +254,7 @@ export function createView(canvas) {
   }
   const program = link(VERTEX, FRAGMENT);
   gl.useProgram(program);
-  const uniforms = Object.fromEntries(['matrix', 'eye', 'colour', 'mirror', 'metal', 'alpha', 'textured', 'cut', 'carbon', 'glass', 'floorKind', 'picture', 'garage', 'emit']
+  const uniforms = Object.fromEntries(['matrix', 'eye', 'colour', 'mirror', 'metal', 'alpha', 'textured', 'cut', 'carbon', 'glass', 'floorKind', 'picture', 'garage', 'emit', 'glowing', 'dim', 'lampTint', 'under']
     .map((n) => [n, gl.getUniformLocation(program, n)]));
 
   function makeTexture(width, height, rgba) {
@@ -299,15 +313,16 @@ export function createView(canvas) {
         return { array, buffers, map: maps.get(m.texture), count: m.position.length / 3, through: /GLASS|GLOW/.test(m.texture.name) };
       });
       const at = (name) => gl.getUniformLocation(made, name);
-      room = { source: models, program: made, parts, lift: 0, matrix: at('matrix'), turn: at('turn'), up: at('lift'), through: at('through'), picture: at('picture') };
+      room = { source: models, program: made, parts, lift: 0, matrix: at('matrix'), turn: at('turn'), up: at('lift'), through: at('through'), picture: at('picture'), dim: at('dim') };
     }
     if (room && box) room.lift = box.low[2] - PLATFORM_TOP - 0.004;
   }
 
   /** The garage turns with the camera, as the car turns on its platform in the game. */
-  function drawRoom(matrix) {
+  function drawRoom(matrix, dim) {
     gl.useProgram(room.program);
     gl.uniformMatrix4fv(room.matrix, false, matrix);
+    gl.uniform1f(room.dim, dim);
     gl.uniform2f(room.turn, Math.cos(camera.azimuth + Math.PI / 2), Math.sin(camera.azimuth + Math.PI / 2));
     gl.uniform1f(room.up, room.lift);
     gl.uniform1i(room.picture, 0);
@@ -341,7 +356,26 @@ export function createView(canvas) {
   const textures = new Map();
   let drawn = [];
   let floor = [];
-  const scene = { garage: false };
+  // `dark` turns the garage down for the neon, `bounce` lets hydraulics lift the body, `time` (seconds)
+  // turns spinners and pulses neon; `neon` is the glow under the car ({colour, pulse}), `lampTint` the bulbs.
+  const scene = { garage: false, dark: false, bounce: false, time: 0, neon: null, lampTint: [0.6, 0.63, 0.74] };
+
+  /** How a group moves at the scene's time, as rows of a matrix, or null where it stands still. */
+  function motionOf(g) {
+    const t = scene.time;
+    let m = null;
+    if (g.spin) {
+      const c = Math.cos(t * 3), s = Math.sin(t * 3), [x, , z] = g.spin;
+      m = [[c, 0, s, x - (c * x + s * z)], [0, 1, 0, 0], [-s, 0, c, z - (-s * x + c * z)], [0, 0, 0, 1]];
+    }
+    if (scene.bounce && !WHEELS.has(g.tag)) {
+      const lift = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0.08 * Math.abs(Math.sin(t * 2.6))], [0, 0, 0, 1]];
+      m = m ? times(lift, m) : lift;
+    }
+    return m;
+  }
+  /** Whether a picture changes with time. */
+  const moving = () => scene.bounce || !!scene.neon?.pulse || drawn.some((g) => g.spin || g.role === 'neon');
   const camera = { azimuth: 0.8, elevation: 0.2, distance: 9.5, centre: [0.1, 0, 0.35] };
 
   /** A flat square under the car; its uv run from -1 to 1. */
@@ -412,16 +446,16 @@ export function createView(canvas) {
     if (!shader) return;
     const made = link(shader.vertex, shader.fragment(GAME_HOST));
     const at = (name) => gl.getUniformLocation(made, name);
-    game = { shader, program: made, c: at('c'), k: at('k'), colour: at('colour'), textured: at('textured'), cut: at('cut'), carbon: at('carbon'), glass: at('glass'), garage: at('garage'), window: at('window'), mapped: at('mapped'), sheen: at('sheen'), skinned: at('skinned'), around: at('around'), cube: shader.around ? makeCube(shader.around) : null, picture: at('picture') };
+    game = { shader, program: made, dim: at('dim'), c: at('c'), k: at('k'), colour: at('colour'), textured: at('textured'), cut: at('cut'), carbon: at('carbon'), glass: at('glass'), garage: at('garage'), window: at('window'), mapped: at('mapped'), sheen: at('sheen'), skinned: at('skinned'), around: at('around'), cube: shader.around ? makeCube(shader.around) : null, picture: at('picture') };
   }
 
   /** The constants that stay for the whole picture. */
-  function aim(rows, f) {
+  function aim(rows, f, under) {
     const { eye } = f;
     const mapped = scene.garage && !!game.cube;
     const c = new Float32Array(96 * 4);
     const put = (name, values) => { const n = game.shader.at[name]; if (n !== undefined) values.forEach((v, i) => c.set(v, (n + i) * 4)); };
-    put('HarmonicCoeff', LIGHTS[scene.garage ? 'garage' : 'studio']);
+    put('HarmonicCoeff', scene.garage ? garageLights(dimOf(), under) : LIGHTS.studio);
     put('WorldViewProj', rows);
     // The game's map turns with the camera; our own surroundings are asked for in car space.
     put('WorldView', mapped ? [[...f.right, 0], [...f.up.map((v) => -v), 0], [...f.forward, 0]] : [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]]);
@@ -465,7 +499,9 @@ export function createView(canvas) {
     gl.uniform1f(game.sheen, g.glass || g.role === 'glass' ? 1 : l.gloss ?? 0.5);
   }
 
-  /** `look(group)` answers {colour, mirror, metal, alpha, skin, carbon} for a group. */
+  const dimOf = () => (scene.garage && scene.dark ? 0.14 : 1);
+
+  /** `look(group)` answers {colour, mirror, metal, alpha, skin, carbon, shine, pulse} for a group. */
   function render(look, size) {
     const ratio = Math.min(globalThis.devicePixelRatio ?? 1, 2);
     const width = size?.width ?? Math.max(1, Math.round(canvas.clientWidth * ratio));
@@ -486,18 +522,28 @@ export function createView(canvas) {
       [...f.forward.map((v) => v * (far + near) / (far - near)), (-dot(f.forward, f.eye) * (far + near) - 2 * far * near) / (far - near)],
       [...f.forward, -dot(f.forward, f.eye)],
     ];
-    if (room) drawRoom([0, 1, 2, 3].flatMap((column) => rows.map((r) => r[column])));
+    const dim = dimOf();
+    const pulse = pulseAt(scene.time);
+    // The neon under the car, 0 to 1, and how much of it lights the body from below.
+    const glow = scene.neon ? scene.neon.colour.map((v) => (v / 255) * (scene.neon.pulse ? pulse : 1)) : null;
+    const under = scene.garage && glow ? glow.map((v) => v * (scene.dark ? 0.85 : 0.28)) : [0, 0, 0];
+    if (room) drawRoom(columns(rows), dim);
     gl.useProgram(program);
-    gl.uniformMatrix4fv(uniforms.matrix, false, [0, 1, 2, 3].flatMap((column) => rows.map((r) => r[column])));
+    gl.uniformMatrix4fv(uniforms.matrix, false, columns(rows));
     gl.uniform3fv(uniforms.eye, f.eye);
     gl.uniform1i(uniforms.picture, 0);
     gl.uniform1i(uniforms.garage, scene.garage ? 1 : 0);
+    gl.uniform1f(uniforms.dim, dim);
+    gl.uniform3fv(uniforms.under, under);
+    gl.uniform3fv(uniforms.lampTint, scene.lampTint);
+    gl.uniform1i(uniforms.glowing, 0);
 
     gl.depthMask(false);
     for (const g of floor) {
       gl.bindVertexArray(g.array);
       gl.uniform1i(uniforms.floorKind, g.floorKind);
-      gl.uniform3fv(uniforms.colour, g.colour.map((v) => v / 255));
+      const colour = g.floorKind === 2 && glow ? glow.map((v) => v * (scene.dark ? 1.5 : scene.garage ? 0.85 : 1)) : g.colour.map((v) => v / 255);
+      gl.uniform3fv(uniforms.colour, colour);
       gl.drawArrays(gl.TRIANGLES, 0, g.count);
     }
     gl.depthMask(true);
@@ -509,31 +555,42 @@ export function createView(canvas) {
       gl.useProgram(game.program);
       gl.uniform1i(game.picture, 0);
       gl.uniform1i(game.garage, scene.garage ? 1 : 0);
+      gl.uniform1f(game.dim, dim);
       if (game.cube) {
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_CUBE_MAP, game.cube);
         gl.activeTexture(gl.TEXTURE0);
       }
-      constants = aim(rows, f);
+      constants = aim(rows, f, under);
     }
     const order = (g) => (g.glass ? 2 : g.cut ? 1 : 0);
     for (const g of [...drawn].sort((x, y) => order(x) - order(y))) {
       const l = look(g);
+      const motion = motionOf(g);
+      const placed = motion ? times(rows, motion) : rows;
       gl.depthMask(!g.glass);
-      // Lit headlights stay with our program: the game's shader has no glow.
-      const theirs = !!game && !!l.material && !(scene.garage && (g.role === 'lamp' || g.role === 'reflector'));
+      // Lit headlights and neon stay with our program: the game's shader has no glow.
+      const theirs = !!game && !!l.material && !l.shine && !(scene.garage && (g.role === 'lamp' || g.role === 'reflector'));
       if (game) gl.useProgram(theirs ? game.program : program);
       if (theirs) {
         const picture = l.skin ? skin : g.texture ? textures.get(g.texture) : null;
         gl.bindVertexArray(g.array);
         if (picture) gl.bindTexture(gl.TEXTURE_2D, picture);
+        constants.put('WorldViewProj', placed);
         drawGame(g, l, picture, constants);
         gl.drawArrays(gl.TRIANGLES, 0, g.count);
         continue;
       }
+      gl.uniformMatrix4fv(uniforms.matrix, false, columns(placed));
       gl.uniform1i(uniforms.glass, g.glass ? 1 : 0);
       gl.uniform1f(uniforms.emit, scene.garage && g.role === 'lamp' ? 1 : 0);
+      gl.uniform1i(uniforms.glowing, l.shine ? 1 : 0);
       gl.bindVertexArray(g.array);
+      if (l.shine) {
+        gl.uniform3fv(uniforms.colour, l.colour.map((v) => Math.min(1, (v / 255) * (l.pulse ? pulse : 1) * 1.15)));
+        gl.drawArrays(gl.TRIANGLES, 0, g.count);
+        continue;
+      }
       const texture = l.skin ? skin : g.texture ? textures.get(g.texture) : null;
       if (texture) gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.uniform3fv(uniforms.colour, (l.skin && skin ? [255, 255, 255] : l.colour).map((v) => (scene.garage && g.role === 'rim' ? v * 0.5 : v) / 255));
@@ -572,5 +629,5 @@ export function createView(canvas) {
 
   const destroy = () => gl.getExtension('WEBGL_lose_context')?.loseContext();
 
-  return { camera, scene, setGroups, setFloor, setSkin, render, fit, pick, setGame, setRoom, destroy };
+  return { camera, scene, moving, setGroups, setFloor, setSkin, render, fit, pick, setGame, setRoom, destroy };
 }

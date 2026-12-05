@@ -58,6 +58,21 @@ of it into the project: tests use made-up instructions.
 
 Rims are offered by tyre size: byte `0xdc` of the car type table (23 to 34), not the stock rim's value.
 Brakes are slot 27 only; cars the game saved keep slot 28 at the dealer's part.
+Spinner rims (brand `SPINNER` in `WHEELS`) carry a second model, `<key>_SPIN_A`, whose face turns in
+3D (`view.js`'s `motionOf`); the game needs no extra slot for this, so nothing is written beyond the
+ordinary rim slots 29/30.
+
+Doors, hood and trunk open on their own hinge, read from `CARS/<car>/PARTS_ANIMATIONS.bin`
+(`game/poses.js`): each names one of the game's `<CAR>_ZAM_...` animations (`TRUNK_REG`, `HOOD_REG`,
+`LEFT_DOOR_REG`/`_SCISSOR`/`_SUICIDE`, `LEFT_DOOR_WIDE1..4`) as unit quaternions; only the widest
+rotation is kept. The Stage view poses the car to match the open choice (trunk audio, engine, door
+style) and offers Doors/Hood/Trunk/Lights off/Bounce buttons. Neon draws as glowing tube geometry
+between marker pairs the models carry (`FRONT/SIDE/REAR_NEON_n_START/END` under the car,
+`CABIN_NEON_START/END_n` in the body, `ENGINE_NEON_START/END_n` on the engine,
+`MARKER_TRUNK_NEON_START/END_n` on the trunk audio layout); "Lights off" dims the garage light so the
+glow reads, and a pulsing neon colour brightens and dims with time. The trunk audio parts (slots 35-46,
+collection `AUDIO`) sit on `MARKER_AUDIO_COMP_0..11` of the chosen audio layout model; subwoofers share
+one model per brand and size (no model of their own, found by name).
 
 `design.js` is the shared JSON (car, look slots, name, author); `readDesign` only lets through keys the
 car offers, so a stranger's file cannot put anything else into a savegame. `random.js` throws looks from

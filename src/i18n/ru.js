@@ -345,4 +345,9 @@ export default {
   'planner.view.garage': 'Гараж',
   'planner.view.gameShader': 'Шейдер игры',
   'planner.view.top': 'Сверху',
+  'planner.view.doors': 'Двери',
+  'planner.view.hood': 'Капот',
+  'planner.view.trunk': 'Багажник',
+  'planner.view.lightsOff': 'Без света',
+  'planner.view.bounce': 'Прыжки',
 };

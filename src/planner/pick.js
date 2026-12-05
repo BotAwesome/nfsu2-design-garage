@@ -1,5 +1,5 @@
 // Which choice belongs to a clicked spot of the car.
-const PAINT_OF = { skin: 'paint', spoiler: 'spoilerPaint', mirror: 'mirrorPaint', roof: 'roofPaint', rim: 'rimPaint', caliper: 'caliperPaint', exhaust: 'exhaustPaint' };
+const PAINT_OF = { skin: 'paint', spoiler: 'spoilerPaint', mirror: 'mirrorPaint', roof: 'roofPaint', rim: 'rimPaint', caliper: 'caliperPaint', exhaust: 'exhaustPaint', audio: 'audioPaint', engine: 'enginePaint' };
 
 /**
  * `group` is the clicked group of triangles, `category` and `itemId` are what is open. Answers
@@ -15,6 +15,8 @@ export function pickTarget(planner, group, category, itemId) {
   if (category === 'paint' && PAINT_OF[group.role]) return to(PAINT_OF[group.role]);
   // The disc seen between the spokes belongs to a click on the wheel; only the caliper means the brakes.
   if (group.tag === 'brakes' && group.role !== 'caliper') return to('rims');
+  if (group.role === 'neon') return to(group.zone);
+  if (group.tag === 'audio') return to('audioLayout');
   if (group.tag) return to(group.tag);
   if (group.role === 'skin') return vinyls();
   if (group.role === 'glass') return to('tint');

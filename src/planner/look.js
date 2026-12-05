@@ -30,6 +30,12 @@ export function lookOf(planner, keys) {
   const body = paintOf(planner, keys, 'paint', { colour: [128, 130, 134], ...FINISHES.GLOSS });
   const tint = tintOf(planner.current(planner.item('tint'), keys)?.name);
   const neon = colourOf(planner, keys, 'neon');
+  // Each neon zone with its colour, brighter than the swatch, and whether it pulses.
+  const glow = (id) => {
+    const option = planner.current(planner.item(id), keys);
+    const colour = rgbOf(option?.rgb);
+    return colour && colour.some(Boolean) ? { colour: colour.map((v) => Math.min(255, v * 2)), pulse: / PULSE$/.test(option.name) } : null;
+  };
   return {
     body,
     spoiler: paintOf(planner, keys, 'spoilerPaint', body),
@@ -39,6 +45,9 @@ export function lookOf(planner, keys) {
     caliper: colourOf(planner, keys, 'caliperPaint'),
     exhaust: colourOf(planner, keys, 'exhaustPaint'),
     headlight: colourOf(planner, keys, 'headlightColour'),
+    audio: paintOf(planner, keys, 'audioPaint', body),
+    engine: colourOf(planner, keys, 'enginePaint'),
+    neons: Object.fromEntries(['neon', 'neonEngine', 'neonCabin', 'neonTrunk'].map((id) => [id, glow(id)])),
     tint,
     neon: neon && neon.some(Boolean) ? neon.map((v) => Math.min(255, v * 2)) : null,
   };
@@ -51,12 +60,15 @@ export function groupLook(look, group) {
     case 'skin': return group.carbon ? { ...plain, colour: [255, 255, 255], mirror: 0.32, carbon: true } : { ...look.body, skin: true };
     case 'spoiler':
     case 'mirror':
+    case 'audio':
     case 'roof': return group.carbon ? { ...plain, colour: [255, 255, 255], mirror: 0.32, carbon: true } : { ...look[group.role] };
     case 'rim': return look.rim ? { ...plain, colour: look.rim, metal: 0.35 } : plain;
     case 'caliper': return look.caliper ? { ...plain, colour: look.caliper, mirror: 0.2 } : plain;
     case 'exhaust': return look.exhaust ? { ...plain, colour: look.exhaust, metal: 0.4 } : plain;
     case 'glass': return look.tint ? { colour: look.tint.colour.map((v, i) => v * look.tint.strength + [16, 22, 28][i] * (1 - look.tint.strength)), mirror: look.tint.pearl ? 0.6 : 0.35, metal: look.tint.pearl ? 0.6 : 0 } : plain;
     case 'reflector': return { ...plain, colour: look.headlight ? look.headlight.map((v) => 130 + v * 0.45) : [225, 224, 214], mirror: 0.2 };
+    case 'engine': return look.engine ? { ...plain, colour: look.engine, mirror: 0.2 } : plain;
+    case 'neon': return { ...plain, colour: look.neons?.[group.zone]?.colour ?? [0, 0, 0], shine: true, pulse: !!look.neons?.[group.zone]?.pulse };
     case 'lamp': return look.headlight ? { ...plain, colour: look.headlight.map((v) => 150 + v * 0.5) } : plain;
     default: return plain;
   }
