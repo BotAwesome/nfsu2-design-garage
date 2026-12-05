@@ -79,8 +79,9 @@ void main() {
     vec3 seen = room(r) * clamp(mirror * 3.2, 0.0, 1.0);
     if (glass) {
       float a = textured ? clamp(texel.a, 0.12, 0.9) : 0.35;
-      vec3 glow = emit * (texel.rgb * 2.6 + vec3(0.22, 0.24, 0.3));
-      result = vec4(c * a + seen * (coat + 0.12) + glow, min(a + emit * 0.6, 1.0));
+      /* A lit cover adds its glow but stays see-through: the lamp behind it shows. */
+      vec3 glow = emit * (texel.rgb * 2.6 + vec3(0.05, 0.055, 0.07));
+      result = vec4(c * a + seen * (coat + 0.12) + glow, a);
       return;
     }
     c += seen * mix(vec3(coat), base * 1.4 + coat, metal * 0.7);
@@ -140,10 +141,13 @@ vec4 surface(vec2 uv) {
 vec4 finish(vec4 c) { return glass || window ? vec4(c.rgb * c.a, c.a) : vec4(c.rgb, 1.0); }`;
 
 const LIGHTS = {
-  garage: harmonics({ ambient: [0.13, 0.08, 0.085], lights: [
-    { from: [0.12, -0.1, 1], colour: [0.78, 0.55, 0.4], glint: 0.8 },
-    { from: [0.8, -0.45, 0.2], colour: [0.17, 0.1, 0.08], glint: 0.3 },
-    { from: [-0.5, 0.75, 0.25], colour: [0.12, 0.08, 0.06], glint: 0.2 },
+  // Judged by the game's garage: white paint stays white under the lamp, the yellow floor lights it
+  // from below.
+  garage: harmonics({ ambient: [0.1, 0.1, 0.11], lights: [
+    { from: [0.12, -0.1, 1], colour: [0.82, 0.8, 0.74], glint: 0.8 },
+    { from: [0.8, -0.45, 0.2], colour: [0.16, 0.15, 0.13], glint: 0.3 },
+    { from: [-0.5, 0.75, 0.25], colour: [0.12, 0.11, 0.1], glint: 0.2 },
+    { from: [0, 0, -1], colour: [0.3, 0.24, 0.06] },
   ] }),
   studio: harmonics({ ambient: [0.36, 0.36, 0.37], lights: [
     { from: [0.45, -0.55, 0.75], colour: [0.6, 0.6, 0.6], glint: 0.8 },
@@ -448,7 +452,9 @@ export function createView(canvas) {
     gl.uniform4fv(game.c, c);
     gl.uniform4fv(game.k, k);
     // A tinted window takes its colour from its material.
-    const shade = scene.garage && g.role === 'rim' ? 0.42 : 1;
+    // Judged by the game's garage: rims are darker, and a window shows the dark inside of the car, so
+    // its tint shows faintly (the game builds the window pictures while it runs; no file has them).
+    const shade = scene.garage && g.role === 'rim' ? 0.42 : scene.garage && g.role === 'glass' ? 0.35 : 1;
     gl.uniform3fv(game.colour, ((g.role === 'glass' && l.painted) || (l.skin && skin) ? [255, 255, 255] : l.colour).map((v) => (v * shade) / 255));
     gl.uniform1i(game.window, g.role === 'glass' ? 1 : 0);
     gl.uniform1i(game.textured, texture ? 1 : 0);
