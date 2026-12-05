@@ -131,7 +131,7 @@ export async function openCar3d(source, data, carId) {
   const geometry = (folder, file = 'GEOMETRY.BIN') => loadPack(`CARS/${folder}/${file}`, nfs.geometry);
   const own = await geometry(carId);
   if (!own) throw new Error(`CARS/${carId}/GEOMETRY.BIN`);
-  const texturePacks = (await Promise.all([`CARS/${carId}/TEXTURES.BIN`, 'CARS/TEXTURES.BIN', 'CARS/WHEELS/TEXTURES.BIN']
+  const texturePacks = (await Promise.all([`CARS/${carId}/TEXTURES.BIN`, 'CARS/TEXTURES.BIN', 'CARS/WHEELS/TEXTURES.BIN', 'CARS/AUDIO/TEXTURES.BIN']
     .map((path) => loadPack(path, nfs.textures)))).filter(Boolean);
 
   const models = new WeakMap();
@@ -351,7 +351,9 @@ export async function openCar3d(source, data, carId) {
         addOwn(groups, keys[22], { lining: true });
       }
       if (pose.trunk) {
-        addOwn(groups, keys[26], { lining: true });
+        // This is the trunk lid's own inner liner, not the car's floor: without the hinge it stays
+        // shut across the opening, sealing off whatever the lid reveals.
+        addOwn(groups, keys[26], { lining: true, hinged: 'trunk' });
         const layout = ownModel(keys[34]);
         add(groups, layout.found, { tag: 'audio', paint: 'audio', lining: true });
         await addAudio(groups, keys, layout.marks);
