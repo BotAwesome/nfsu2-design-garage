@@ -6,6 +6,7 @@ import en from '../src/i18n/en.js';
 import { applyDesign, intoSlot, readDesign, writeDesign } from '../src/planner/design.js';
 import { DECAL_PLACES, LOOK_SLOTS, openPlanner, SLOT_COUNT, transfer } from '../src/planner/model.js';
 import { nearest } from '../src/planner/game/view.js';
+import { groupLook, lookOf } from '../src/planner/look.js';
 import { pickTarget } from '../src/planner/pick.js';
 import { cleanSettings, DEFAULT_SETTINGS, randomLook, randomPart, randomPlace } from '../src/planner/random.js';
 import { openSave, putLook } from '../src/save/savefile.js';
@@ -258,6 +259,33 @@ test('a click on the car finds the nearest part and its choices', () => {
   assert.deepEqual(pickTarget(planner, { tag: 'rims', role: 'rim' }, 'body', null), { category: 'wheels', itemId: 'rims' });
   assert.deepEqual(pickTarget(planner, { tag: 'decals', place: 'hood', spot: 3 }, 'body', null), { category: 'decals', itemId: 'hood:3' });
   assert.equal(pickTarget(planner, { role: null }, 'body', null), null);
+  assert.deepEqual(pickTarget(planner, { role: 'neon', zone: 'neonTrunk' }, 'body', null), { category: 'extras', itemId: 'neonTrunk' });
+  assert.deepEqual(pickTarget(planner, { tag: 'audio' }, 'body', null), { category: 'audio', itemId: 'audioLayout' });
+  assert.deepEqual(pickTarget(planner, { tag: 'engine', role: 'engine' }, 'body', null), { category: 'body', itemId: 'engine' });
+  assert.deepEqual(pickTarget(planner, { role: 'engine' }, 'paint', null), { category: 'paint', itemId: 'enginePaint' });
+  assert.deepEqual(pickTarget(planner, { role: 'audio' }, 'paint', null), { category: 'paint', itemId: 'audioPaint' });
+});
+
+test('a neon colour shows brighter than its swatch and says whether it pulses', () => {
+  const planner = openPlanner(data, stock, '350Z');
+  const neon = planner.item('neon');
+  const plain = planner.options(neon).find((o) => o.name === 'RED');
+  const pulsing = planner.options(neon).find((o) => o.name === 'RED PULSE');
+  const steady = lookOf(planner, planner.choose(neon, planner.stock, plain.key));
+  assert.deepEqual(steady.neons.neon, { colour: [255, 0, 0], pulse: false });
+  const pulsed = lookOf(planner, planner.choose(neon, planner.stock, pulsing.key));
+  assert.deepEqual(pulsed.neons.neon, { colour: [255, 0, 0], pulse: true });
+  const off = lookOf(planner, planner.stock);
+  assert.equal(off.neons.neon, null);
+  // The other three zones are each their own choice, independent of this one.
+  assert.equal(off.neons.neonEngine, null);
+});
+
+test('groupLook draws a neon tube as pure light, dark when its zone is off', () => {
+  const lit = groupLook({ neons: { neonTrunk: { colour: [255, 60, 60], pulse: true } } }, { role: 'neon', zone: 'neonTrunk', mirror: 0 });
+  assert.deepEqual(lit, { colour: [255, 60, 60], mirror: 0, carbon: false, shine: true, pulse: true });
+  const dark = groupLook({ neons: {} }, { role: 'neon', zone: 'neonCabin', mirror: 0 });
+  assert.deepEqual(dark, { colour: [0, 0, 0], mirror: 0, carbon: false, shine: true, pulse: false });
 });
 
 test('every category, item and kind of choice has a name', () => {
