@@ -7,6 +7,7 @@
 **Plan the look of your Need for Speed Underground 2 car in your browser, then put it into your savegame.**
 
 Body kits, rims, paint, vinyls and decals: only what the game offers for that car.
+**Needs your own copy of the game:** the planner is built from your NFSU2 folder.
 **Nothing to install, nothing uploaded.** Your savegame and game files never leave your computer.
 
 [![Open in the browser](https://img.shields.io/badge/open-in%20the%20browser-2bb8e0)](https://botawesome.github.io/nfsu2-design-garage/)
@@ -30,11 +31,10 @@ Build the look of a car before you buy it: body kits and widebody, spoiler, mirr
 rims and brakes, the game's paints, four vinyl layers with three colours each, decals, neon, HUD and
 audio – only the parts and colours the game offers for that car.
 
-- **In 3D with your own game.** Press **Show in 3D: choose game folder** to see the car, a picture of
-  every part and the decals. The models are read on your computer, nothing is uploaded, and this
-  repository contains none of them. Without the folder you see the car's picture and choose by name.
-  Audio, HUD, engine looks and some extras are saved but not drawn on the car. Chrome and Edge remember
-  the folder.
+- **Your own game files.** The planner opens once you choose your NFSU2 folder (the one with `CARS` and
+  `GLOBAL`): the car in 3D, a picture of every part and the decals. The models are read on your
+  computer, nothing is uploaded, and this repository contains none of them. Audio, HUD, engine looks and
+  some extras are saved but not drawn on the car. Chrome and Edge remember the folder.
 - **Shuffle:** a random look for the whole car or just the open category; **Undo** takes it back.
 - **Plans** are kept in your browser, with undo, and a look can be carried over to another car as far as
   its parts exist there.

@@ -61,6 +61,7 @@ export function usePlanner(garage) {
   const [folder, setFolder] = useState(null); // the opened game folder
   const [remembered, setRemembered] = useState(null); // its handle from last time
   const [folderError, setFolderError] = useState(false);
+  const [checking, setChecking] = useState(true); // looking for the folder of last time
   const [itemIds, setItemIds] = useState({});
   const [notice, setNotice] = useState(null); // [key, vars]
   const [thrown, setThrown] = useState(0); // random looks so far: the lists start over after each
@@ -81,7 +82,7 @@ export function usePlanner(garage) {
       if (!handle) return;
       setRemembered(handle);
       if (await granted(handle)) setFolder(await fromHandle(handle));
-    })().catch(() => setFolderError(true));
+    })().catch(() => setFolderError(true)).finally(() => setChecking(false));
   }, []);
 
   const saveCars = (garage.profile?.cars ?? []).filter((c) => planners.cars[c.carId]);
@@ -233,7 +234,7 @@ export function usePlanner(garage) {
       if (loaded) setNotice(['planner.saveLoaded']);
     },
     plans: state.plans, savePlan, deletePlan, loadPlan, copyTo, exportDesign, importDesign, author: state.author, setAuthor, randomize, thrown, random: state.random, setRandom,
-    folder, remembered, folderError, pickFolder, reconnect, closeFolder,
+    folder, remembered, folderError, checking, pickFolder, reconnect, closeFolder,
     pickFiles: (files) => openFolder(() => fromFiles(files)),
     category, setCategory,
     itemId: itemIds[category] ?? null,

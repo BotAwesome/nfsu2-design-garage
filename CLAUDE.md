@@ -43,7 +43,8 @@ game offers (`GLOBALB.BUN` part table and its slot table, chunk `0x34607`). Name
 `h = 0xffffffff; h = h*33 + c`, so a model or texture is `extend(partKey, suffix)`.
 
 The app ships no models. 3D (`planner/game/`) reads them from the folder the player picks, in memory
-only; without it the stage shows the car's own render. Lamp models name stand-in textures
+only. Without that folder the planner does not open (`FolderGate.jsx`), decided by the owner on 2026-12-05:
+without the game files the planner is of no use. Lamp models name stand-in textures
 (`BRAKELIGHT_LEFT`, `HEADLIGHT_GLASS_RIGHT`, …) that the chosen style replaces; decal layout models name
 `DUMMY_DECAL1..8`, one quad per position, filled with the brand's `_RECT` (windows: `_WIDE`) texture;
 shared spoilers, mirrors, scoops and exhausts sit on mount markers (chunk `0x13401a`).

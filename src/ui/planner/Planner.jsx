@@ -10,6 +10,7 @@ import { slotName } from '../slotName.js';
 import Picker from './Picker.jsx';
 import { changedItems, Changes, Plans } from './PlanBar.jsx';
 import RandomPanel from './RandomPanel.jsx';
+import FolderGate from './FolderGate.jsx';
 import SaveOffer from './SaveOffer.jsx';
 import Stage from './Stage.jsx';
 import ToSave from './ToSave.jsx';
@@ -64,6 +65,8 @@ export default function Planner({ game, garage, state }) {
   const [panel, setPanel] = useState(null); // 'random' | 'plans' | 'save' | 'changes', shown in place of the choices
   useEffect(() => setCompare(false), [state.carId, keys]);
   const toggle = (name) => setPanel((p) => (p === name ? null : name));
+  // Everything is built from the player's own game files: no folder, no planner.
+  if (!state.folder) return <FolderGate state={state} />;
 
   const found = planner.categories.find((c) => c.id === category) ?? planner.categories[0];
   const changedIn = (c) => {
