@@ -70,20 +70,33 @@ export function Filters({ name, label, values, value, onChange }) {
 function Swatches({ planner, keys, item, options, current, onChoose }) {
   const { t } = useI18n();
   const groups = [...new Set(options.map((o) => o.group ?? ''))];
-  return groups.map((group) => (
-    <fieldset key={group} className="swatches">
-      <legend className={group ? 'text-sm text-soft italic' : 'sr-only'}>{group ? t(`planner.finish.${group}`) : itemLabel(t, item)}</legend>
-      {options.filter((o) => (o.group ?? '') === group).map((o) => {
-        const label = optionLabel(t, planner, item, o);
-        return (
-          <label key={o.key} className={`swatch ${o.rgb ? `swatch-${o.group ?? 'plain'}` : 'swatch-text'}`} style={{ '--colour': swatch(o.rgb) }} title={label}>
-            <input type="radio" className="sr-only" name={`pick-${item.id}`} checked={current === o} onChange={() => onChoose(o.key)} />
-            {o.rgb ? <span className="sr-only">{label}</span> : <span>{label}</span>}
-          </label>
-        );
-      })}
-    </fieldset>
-  ));
+  const [group, setGroup] = useState(() => (current?.group ?? '') || groups[0] || '');
+  const shown = groups.length > 1 ? group : groups[0];
+  return (
+    <>
+      {groups.length > 1 && (
+        <Filters
+          name={`finish-${item.id}`}
+          label={itemLabel(t, item)}
+          value={group}
+          onChange={setGroup}
+          values={groups.map((g) => [g, g ? t(`planner.finish.${g}`) : itemLabel(t, item)])}
+        />
+      )}
+      <fieldset className="swatches">
+        <legend className="sr-only">{itemLabel(t, item)}</legend>
+        {options.filter((o) => (o.group ?? '') === shown).map((o) => {
+          const label = optionLabel(t, planner, item, o);
+          return (
+            <label key={o.key} className={`swatch ${o.rgb ? `swatch-${o.group ?? 'plain'}` : 'swatch-text'}`} style={{ '--colour': swatch(o.rgb) }} title={label}>
+              <input type="radio" className="sr-only" name={`pick-${item.id}`} checked={current === o} onChange={() => onChoose(o.key)} />
+              {o.rgb ? <span className="sr-only">{label}</span> : <span>{label}</span>}
+            </label>
+          );
+        })}
+      </fieldset>
+    </>
+  );
 }
 
 /** All choices of one item as cards or colour swatches, with search and filters for the long lists. */

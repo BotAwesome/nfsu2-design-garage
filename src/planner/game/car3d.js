@@ -392,8 +392,11 @@ export async function openCar3d(source, data, carId) {
 
     if (want('spoiler')) {
       const spoiler = chosen(planner, keys, 'spoiler');
-      if (own.entries.has(extend(spoiler.model, '_A'))) addOwn(groups, spoiler.model, { tag: 'spoiler', carbon: spoiler.carbon });
-      else {
+      if (own.entries.has(extend(spoiler.model, '_A'))) {
+        // This model's own vertices sit in mount-local space, same as a shared spoiler: it still needs the marker mount.
+        const mount = mounts.get(MARKER.spoiler);
+        addOwn(groups, spoiler.model, { tag: 'spoiler', carbon: spoiler.carbon, move: mount ? onMarker(mount) : undefined, hinged: mount ? 'trunk' : null });
+      } else {
         const pack = await geometry(car.spoiler);
         const mount = mounts.get(MARKER.spoiler);
         if (mount) add(groups, model(pack, extend(spoiler.model, '_A')), { tag: 'spoiler', paint: 'spoiler', carbon: spoiler.carbon, move: onMarker(mount), hinged: car.spoiler === 'SPOILER_HATCH' ? 'trunk' : null });
