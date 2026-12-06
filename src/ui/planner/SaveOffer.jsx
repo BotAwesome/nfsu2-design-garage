@@ -16,7 +16,10 @@ export default function SaveOffer({ garage, onEnd }) {
   const take = async (event) => {
     const [blob] = event.target.files;
     event.target.value = '';
-    if (blob) onEnd(await garage.open(blob));
+    if (!blob) return;
+    // null: the question about the planner's changes was closed, so the offer stays open.
+    const opened = await garage.open(blob);
+    if (opened !== null) onEnd(opened);
   };
 
   return (

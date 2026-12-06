@@ -6,6 +6,7 @@ import stock from '../../data/stockcars.json';
 import { applyDesign, intoSlot, readDesign, writeDesign } from '../../planner/design.js';
 import { forgetFolder, fromFiles, fromHandle, fromServer, granted, recallFolder, rememberFolder } from '../../planner/game/files.js';
 import { openPlanner, SLOT_COUNT, transfer } from '../../planner/model.js';
+import { customColours } from '../../save/web.js';
 import { cleanSettings, randomLook } from '../../planner/random.js';
 
 const STORE = 'nfsu2-planner';
@@ -93,6 +94,9 @@ export function usePlanner(garage) {
   const original = car ? car.keys : planner.stock;
   const keys = car ? savedDrafts[id] ?? car.keys : withDiff(planner.stock, state.drafts[carId]);
 
+  // Own colours that nfsu2.xyz kept for this car in MODPARTS.DAT.
+  const custom = useMemo(() => (car ? customColours(garage.profile?.modparts?.bytes, car.hash) : null), [car?.hash, garage.profile?.modparts]);
+
   const put = (next) => {
     if (car) setSavedDrafts((all) => ({ ...all, [id]: next }));
     else setState((s) => ({ ...s, drafts: { ...s.drafts, [carId]: diffOf(next, planner.stock) } }));
@@ -120,6 +124,16 @@ export function usePlanner(garage) {
     if (value.startsWith('save:')) return setSaved({ path: garage.profile.path, key: value.slice(5) });
     setSaved(null);
     setState((s) => ({ ...s, carId: value }));
+  };
+
+  /** Something is set up that a newly opened savegame would sit next to: a changed car, or a changed car of the savegame. */
+  const hasWork = Object.values(state.drafts).some((diff) => Object.keys(diff).length > 0)
+    || (garage.file?.save.profiles ?? []).some((p) => p.cars.some((c) => savedDrafts[`${p.path}|${c.key}|${c.hash}`]?.some((k, i) => k !== c.keys[i])));
+  /** Clears what is set up, car by car and in the savegame; saved plans stay. */
+  const reset = () => {
+    setState((s) => ({ ...s, drafts: {}, savedDrafts: {}, saved: null }));
+    setHistory({});
+    setNotice(null);
   };
 
   const savePlan = (name) => setState((s) => ({ ...s, plans: [{ id: `${Date.now()}`, name, carId, diff: diffOf(keys, planner.stock) }, ...s.plans].slice(0, 60) }));
@@ -226,7 +240,7 @@ export function usePlanner(garage) {
   return {
     data: planners, planner, carId, keys, original, setKeys, undo, redo,
     canUndo: steps.past.length > 0, canRedo: steps.future.length > 0,
-    car, saveCars, slots: garage.profile?.slots ?? [], pickCar, write,
+    car, saveCars, slots: garage.profile?.slots ?? [], pickCar, write, hasWork, reset, custom,
     offerSave: offerSave && !garage.file,
     /** Ends the question for a savegame; `loaded` says that one was opened through it. */
     endOffer: (loaded) => {

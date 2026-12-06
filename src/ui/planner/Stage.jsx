@@ -62,7 +62,7 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const canCopyPictures = () => typeof window.ClipboardItem === 'function' && !!navigator.clipboard?.write;
 
-function Car3d({ car3d, planner, keys, focus, shot, garage, own, pose, onPick, onFail }) {
+function Car3d({ car3d, planner, keys, custom, focus, shot, garage, own, pose, onPick, onFail }) {
   const { t } = useI18n();
   const canvas = useRef(null);
   const view = useRef(null);
@@ -150,7 +150,7 @@ function Car3d({ car3d, planner, keys, focus, shot, garage, own, pose, onPick, o
   useEffect(() => {
     let alive = true;
     setBusy(true);
-    Promise.all([car3d.scene(planner, keys, null, pose), car3d.skin(planner, keys)])
+    Promise.all([car3d.scene(planner, keys, null, pose), car3d.skin(planner, keys, custom)])
       .then(([groups, skin]) => {
         if (!alive || !view.current) return;
         let game = own ? null : car3d.game;
@@ -161,7 +161,7 @@ function Car3d({ car3d, planner, keys, focus, shot, garage, own, pose, onPick, o
           console.warn(error);
           game = null;
         }
-        look.current = { colours: lookOf(planner, keys), planned: keys, game };
+        look.current = { colours: lookOf(planner, keys, custom), planned: keys, game };
         view.current.setSkin(skin);
         view.current.setGroups(groups);
         view.current.scene.garage = garage;
@@ -175,7 +175,7 @@ function Car3d({ car3d, planner, keys, focus, shot, garage, own, pose, onPick, o
       })
       .catch((error) => { if (alive) onFail(error); });
     return () => { alive = false; };
-  }, [car3d, keys.join(), garage, own, pose.doors, pose.hood, pose.trunk]);
+  }, [car3d, keys.join(), JSON.stringify(custom), garage, own, pose.doors, pose.hood, pose.trunk]);
 
   // Lights out and the hydraulics need no new car, only a new picture.
   useEffect(() => {
@@ -282,7 +282,7 @@ function Car3d({ car3d, planner, keys, focus, shot, garage, own, pose, onPick, o
 }
 
 /** What stands in the middle: the planned car in 3D, or its picture while the models are not there. */
-export default function Stage({ state, car3d, keys, focus, error, onPick, onFail }) {
+export default function Stage({ state, custom, car3d, keys, focus, error, onPick, onFail }) {
   const { t } = useI18n();
   const input = useRef(null);
   const [shot, setShot] = useState({ name: null });
@@ -312,7 +312,7 @@ export default function Stage({ state, car3d, keys, focus, error, onPick, onFail
     <div className={`stage ${shown && garage ? 'stage-garage' : ''}`}>
       {shown ? (
         <>
-          <Car3d key={shown.carId} car3d={shown} planner={state.planner} keys={keys} focus={focus} shot={shot} garage={garage} own={own} pose={pose} onPick={onPick} onFail={onFail} />
+          <Car3d key={shown.carId} car3d={shown} planner={state.planner} keys={keys} custom={custom} focus={focus} shot={shot} garage={garage} own={own} pose={pose} onPick={onPick} onFail={onFail} />
           <div className="stage-views" role="group" aria-label={t('planner.view.label')}>
             {PRESETS.map(([name, label]) => <button type="button" key={name} className="stage-button" onClick={() => setShot({ name })}>{t(label)}</button>)}
             <button type="button" className="stage-button" aria-pressed={garage} onClick={light}>{t('planner.view.garage')}</button>

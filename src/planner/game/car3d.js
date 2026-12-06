@@ -496,7 +496,7 @@ export async function openCar3d(source, data, carId) {
   }
 
   /** The paint with its vinyls as one picture, or null while there is no vinyl. */
-  async function skin(planner, keys) {
+  async function skin(planner, keys, custom = null) {
     const layers = [];
     for (const item of planner.categories.find((c) => c.id === 'vinyls').items) {
       const option = planner.current(item, keys);
@@ -510,7 +510,7 @@ export async function openCar3d(source, data, carId) {
       if (!image) continue;
       layers.push({ picture: image, mask: read(`${carId}_${option.texture}_MASK`), colours: item.colours.map((c) => colourOf(planner, keys, c.id) ?? [255, 255, 255]), gloss: game?.glossOf.get(keys[item.colours[0].slots[0]]) });
     }
-    return layers.length ? composeSkin(512, lookOf(planner, keys).body.colour, layers, game?.glossOf.get(keys[planner.item('paint').slots[0]]) ?? 255) : null;
+    return layers.length ? composeSkin(512, lookOf(planner, keys, custom).body.colour, layers, game?.glossOf.get(keys[planner.item('paint').slots[0]]) ?? 255) : null;
   }
 
   // Where the folder holds the program too, its car shader draws the car.

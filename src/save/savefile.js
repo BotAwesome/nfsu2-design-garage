@@ -6,7 +6,7 @@ import {
 import { completeCareer, showShops } from './career.js';
 import { allOwned } from './records.js';
 import { dropCar, putCar, recordOf, unlockCar } from './slots.js';
-import { isLinked, isModParts, linkGarage, linkModParts } from './web.js';
+import { isLinked, isModParts, isWebBackup, linkGarage, linkModParts } from './web.js';
 import { isZip, readZip, unpack, writeZip } from './zip.js';
 
 // A backup of the browser game also holds every screenshot and magazine shot: 1 to 3 MB each.
@@ -65,7 +65,7 @@ export async function openSave(bytes, fileName, carIds) {
     profiles.push(describe({ path: entry.name, bytes: content, garage: garage && { ...garage, linked: isLinked(garage.bytes, content) }, modparts }, carIds));
   }
   if (!profiles.length) throw new SaveError('save.noProfile');
-  return { type: 'zip', fileName, entries, profiles };
+  return { type: 'zip', fileName, entries, profiles, web: isWebBackup(entries.map((e) => e.name)) };
 }
 
 /**

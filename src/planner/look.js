@@ -11,8 +11,11 @@ export function colourOf(planner, keys, id) {
 const FINISHES = { GLOSS: { mirror: 0.3, metal: 0 }, METAL: { mirror: 0.26, metal: 0.9 }, PEARL: { mirror: 0.45, metal: 0.55 }, CUSTOMPAINT: { mirror: 0.55, metal: 0.75 } };
 const finishOf = (name) => FINISHES[name?.match(/^[A-Z]+/)?.[0]] ?? FINISHES.GLOSS;
 
-function paintOf(planner, keys, id, fallback) {
+/** `custom` holds the own colours of the car's savegame by colour key (nfsu2.xyz); they replace the swatch's colour. */
+function paintOf(planner, keys, id, fallback, custom) {
   const option = planner.current(planner.item(id), keys);
+  const own = custom?.[option?.key];
+  if (own) return { colour: own.colour, ...(own.shimmer ? FINISHES.PEARL : FINISHES.GLOSS), shimmer: own.shimmer };
   const colour = rgbOf(option?.rgb);
   return colour ? { colour, ...finishOf(option.name) } : fallback;
 }
@@ -26,8 +29,8 @@ export function tintOf(name) {
   return { colour, strength, pearl: name.includes('PEARL') };
 }
 
-export function lookOf(planner, keys) {
-  const body = paintOf(planner, keys, 'paint', { colour: [128, 130, 134], ...FINISHES.GLOSS });
+export function lookOf(planner, keys, custom = null) {
+  const body = paintOf(planner, keys, 'paint', { colour: [128, 130, 134], ...FINISHES.GLOSS }, custom);
   const tint = tintOf(planner.current(planner.item('tint'), keys)?.name);
   const neon = colourOf(planner, keys, 'neon');
   // Each neon zone with its colour, brighter than the swatch, and whether it pulses.
@@ -38,14 +41,14 @@ export function lookOf(planner, keys) {
   };
   return {
     body,
-    spoiler: paintOf(planner, keys, 'spoilerPaint', body),
-    mirror: paintOf(planner, keys, 'mirrorPaint', body),
-    roof: paintOf(planner, keys, 'roofPaint', body),
+    spoiler: paintOf(planner, keys, 'spoilerPaint', body, custom),
+    mirror: paintOf(planner, keys, 'mirrorPaint', body, custom),
+    roof: paintOf(planner, keys, 'roofPaint', body, custom),
     rim: colourOf(planner, keys, 'rimPaint'),
     caliper: colourOf(planner, keys, 'caliperPaint'),
     exhaust: colourOf(planner, keys, 'exhaustPaint'),
     headlight: colourOf(planner, keys, 'headlightColour'),
-    audio: paintOf(planner, keys, 'audioPaint', body),
+    audio: paintOf(planner, keys, 'audioPaint', body, custom),
     engine: colourOf(planner, keys, 'enginePaint'),
     neons: Object.fromEntries(['neon', 'neonEngine', 'neonCabin', 'neonTrunk'].map((id) => [id, glow(id)])),
     tint,

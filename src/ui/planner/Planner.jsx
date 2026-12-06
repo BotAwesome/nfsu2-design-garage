@@ -11,6 +11,7 @@ import Picker from './Picker.jsx';
 import { changedItems, Changes, Plans } from './PlanBar.jsx';
 import RandomPanel from './RandomPanel.jsx';
 import FolderGate from './FolderGate.jsx';
+import { CustomPaint } from './Options.jsx';
 import SaveOffer from './SaveOffer.jsx';
 import Stage from './Stage.jsx';
 import ToSave from './ToSave.jsx';
@@ -163,7 +164,7 @@ export default function Planner({ game, garage, state }) {
       </div>
 
       <div className="plan-stage">
-        <Stage state={state} car3d={car3d} keys={compare ? original : keys} focus={focusOf(state.category, state.itemId, found.items)} error={error} onPick={pick} onFail={fail} />
+        <Stage state={state} custom={state.custom} car3d={car3d} keys={compare ? original : keys} focus={focusOf(state.category, state.itemId, found.items)} error={error} onPick={pick} onFail={fail} />
       </div>
 
       <div className="plan-picker">
@@ -175,6 +176,7 @@ export default function Planner({ game, garage, state }) {
             {panel === 'save' && <ToSave state={state} game={game} garage={garage} />}
             {panel === 'changes' && <Changes state={state} onShow={show} />}
             {!panel && (
+              <CustomPaint value={state.custom}>
               <Picker
                 key={`${state.carId} ${found.id} ${state.thrown}`}
                 category={found.id}
@@ -186,6 +188,7 @@ export default function Planner({ game, garage, state }) {
                 onItem={state.setItemId}
                 onKeys={state.setKeys}
               />
+              </CustomPaint>
             )}
           </div>
           {panel === 'random' && <button type="button" className="gbtn gbtn-run gbtn-big plan-roll" disabled={!state.random.areas.length} onClick={() => state.randomize()}><Glyph name="dice" /> {t('planner.randomHere')}</button>}

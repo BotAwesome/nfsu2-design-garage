@@ -114,3 +114,28 @@ test('imported setups keep only valid part ids', () => {
   const config = sanitizeConfig(game, { ...defaultConfig('RX7'), parts: [5, 5, -1, 68, 2.5, 'x', 3] });
   assert.deepEqual(config.parts, [3, 5]);
 });
+
+test('own paint colours come from the kind 11 entries of MODPARTS.DAT, and nfsu2.xyz backups are told apart', async () => {
+  const { customColours, isWebBackup } = await import('../src/save/web.js');
+  const entry = (hash, flag, rgb, key) => {
+    const e = new Uint8Array(32);
+    const v = new DataView(e.buffer);
+    v.setUint32(4, hash, true);
+    e.set([0x3f, flag, ...rgb], 8);
+    v.setUint32(16, key, true);
+    v.setUint32(28, 11, true);
+    return e;
+  };
+  const list = [entry(0x3455d6b, 0, [16, 12, 207], 0xb8bcbde4), entry(0x3455d6b, 1, [135, 0, 122], 0xb8bcbde4), entry(0x1234, 0, [1, 2, 3], 0xb8bcbde4)];
+  const file = new Uint8Array(16 + list.length * 32);
+  const v = new DataView(file.buffer);
+  v.setUint32(0, 0x504d324e, true);
+  v.setUint32(4, 1, true);
+  v.setUint32(8, list.length, true);
+  list.forEach((e, i) => file.set(e, 16 + i * 32));
+  assert.deepEqual(customColours(file, 0x3455d6b), { [0xb8bcbde4]: { colour: [16, 12, 207], shimmer: [135, 0, 122] } });
+  assert.deepEqual(customColours(null, 1), {});
+  assert.ok(isWebBackup(['NFS Underground 2/A/A', 'settings.ini']));
+  assert.ok(isWebBackup(['NFS Underground 2/A/MODPARTS.DAT']));
+  assert.ok(!isWebBackup(['NFS Underground 2/A/A']));
+});

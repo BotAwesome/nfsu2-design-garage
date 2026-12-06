@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/react.js';
 import { colourOf, rgbOf } from '../../planner/look.js';
 import Glyph from '../Glyph.jsx';
@@ -67,6 +67,27 @@ export function Filters({ name, label, values, value, onChange }) {
   );
 }
 
+/** The own paint colours of the open savegame's car by colour key (from nfsu2.xyz), or null. */
+export const CustomPaint = createContext(null);
+
+/** Always shown under the body paint: own colours exist only on nfsu2.xyz; the car's own ones show when it has them. */
+function CustomNote({ planner, keys, item }) {
+  const { t } = useI18n();
+  const own = useContext(CustomPaint)?.[planner.current(item, keys)?.key];
+  const dot = (rgb, label) => <span className="inline-block h-4 w-4 rounded-full border border-soft align-middle" style={{ background: `rgb(${rgb.join(' ')})` }} title={label} />;
+  return (
+    <div className="mt-3 grid gap-1 rounded-lg border border-soft p-2 text-sm italic text-soft">
+      {own && (
+        <p className="m-0 text-white">
+          {t('planner.customOwn')} {dot(own.colour, t('planner.customBase'))} {t('planner.customBase')}
+          {own.shimmer && <> {dot(own.shimmer, t('planner.customShimmer'))} {t('planner.customShimmer')}</>}
+        </p>
+      )}
+      <p className="m-0">{t('planner.customOnly')}</p>
+    </div>
+  );
+}
+
 function Swatches({ planner, keys, item, options, current, onChoose }) {
   const { t } = useI18n();
   const groups = [...new Set(options.map((o) => o.group ?? ''))];
@@ -95,6 +116,7 @@ function Swatches({ planner, keys, item, options, current, onChoose }) {
           );
         })}
       </fieldset>
+      {item.id === 'paint' && <CustomNote planner={planner} keys={keys} item={item} />}
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { useI18n } from '../i18n/react.js';
 import CareerPanel from './CareerPanel.jsx';
 import GarageSlots from './GarageSlots.jsx';
@@ -11,29 +11,14 @@ import { pickSave } from './pickSave.js';
 export default function MyGarage({ game, garage, onDesign }) {
   const { t, num } = useI18n();
   const input = useRef(null);
-  const [over, setOver] = useState(false);
   const { file, profile } = garage;
 
   const choose = () => pickSave(garage, input.current);
 
-  const drop = async (event) => {
-    event.preventDefault();
-    setOver(false);
-    const item = event.dataTransfer.items[0];
-    if (item?.kind !== 'file') return;
-    // Both have to be requested before the first await, or the browser drops the data.
-    const blob = item.getAsFile();
-    const handle = item.getAsFileSystemHandle?.();
-    await garage.open(blob, await handle?.catch(() => null));
-  };
-
   return (
     <Window title={t('garage.title')}>
       <div
-        className={`sheet grid gap-3 ${over ? 'outline-2 outline-lime outline-dashed' : ''}`}
-        onDragOver={(e) => { e.preventDefault(); setOver(true); }}
-        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(false); }}
-        onDrop={drop}
+        className="sheet grid gap-3"
       >
         <input
           ref={input}
@@ -55,6 +40,7 @@ export default function MyGarage({ game, garage, onDesign }) {
               <p className="m-0 text-sm text-soft italic">
                 {t('garage.loaded', { file: file.save.fileName, n: num(profile.cars.length, 0) })}
                 {garage.unsaved && <span className="block text-amber">{t('garage.unsaved')}</span>}
+                {file.save.web && <span className="block text-xs text-lime">{t('garage.web')}</span>}
                 <span className="block text-xs">{t('garage.kept')}</span>
               </p>
               <div className="flex flex-wrap items-center gap-2">
