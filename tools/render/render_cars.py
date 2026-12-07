@@ -36,6 +36,8 @@ PAINT = {
     "CELICA": (215, 200, 25), "IS300": (180, 185, 195), "TT": (150, 155, 165), "A3": (20, 90, 100),
     "RSX": (35, 45, 60), "GOLF": (45, 45, 50), "SENTRA": (215, 170, 20), "TIBURON": (235, 130, 25),
     "HUMMER": (225, 175, 20), "NAVIGATOR": (40, 40, 45), "ESCALADE": (110, 115, 125),
+    # The custom cars of Underground 2 Revived.
+    "HS2000": (215, 185, 25), "INTEGRA": (190, 30, 35), "IMPREZA25": (30, 110, 170),
 }
 
 # Material by shader: colour (None: from the texture), gloss, mirror, whether a texture is used.
@@ -295,6 +297,10 @@ def main():
     options = args.parse_args()
     known = [c["id"] for c in json.loads((ROOT / "src" / "data" / "game.json").read_text(encoding="utf-8"))["installed"]["cars"]]
     places = wheel_places(options.game)
+    # The custom cars of Underground 2 Revived are not in the game's table: their wheel places come from data/newcars.json.
+    custom = ROOT / "src" / "data" / "newcars.json"
+    if custom.exists():
+        places.update({car: [tuple(w) for w in c["wheels"]] for car, c in json.loads(custom.read_text(encoding="utf-8"))["cars"].items()})
     options.out.mkdir(parents=True, exist_ok=True)
     for car in options.cars or known:
         picture = render(scene(options.game, car, places[car]))

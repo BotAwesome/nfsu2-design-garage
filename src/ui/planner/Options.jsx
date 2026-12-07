@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/react.js';
 import { colourOf, rgbOf } from '../../planner/look.js';
 import Glyph from '../Glyph.jsx';
+import { useRevived } from '../version.js';
 import { itemLabel, optionLabel } from './names.js';
 import { ANGLES } from './thumbs.js';
 
@@ -67,14 +68,18 @@ export function Filters({ name, label, values, value, onChange }) {
   );
 }
 
-/** The own paint colours of the open savegame's car by colour key (from nfsu2.xyz), or null. */
+/** The own colours of the open savegame's car by part slot and colour key (from nfsu2.xyz), or null. */
 export const CustomPaint = createContext(null);
 
-/** Always shown under the body paint: own colours exist only on nfsu2.xyz; the car's own ones show when it has them. */
+/** Under the body paint always: own colours exist only on Revived; under any colour, the car's own one when it has it. */
 function CustomNote({ planner, keys, item }) {
   const { t } = useI18n();
-  const own = useContext(CustomPaint)?.[planner.current(item, keys)?.key];
+  const revived = useRevived();
+  const own = useContext(CustomPaint)?.[item.slots[0]]?.[planner.current(item, keys)?.key];
   const dot = (rgb, label) => <span className="inline-block h-4 w-4 rounded-full border border-soft align-middle" style={{ background: `rgb(${rgb.join(' ')})` }} title={label} />;
+  // The hint that own colours exist only on nfsu2.xyz sits under the body paint; the car's own colours under any colour.
+  const hint = item.id === 'paint';
+  if (!revived || (!own && !hint)) return null;
   return (
     <div className="mt-3 grid gap-1 rounded-lg border border-soft p-2 text-sm italic text-soft">
       {own && (
@@ -83,7 +88,7 @@ function CustomNote({ planner, keys, item }) {
           {own.shimmer && <> {dot(own.shimmer, t('planner.customShimmer'))} {t('planner.customShimmer')}</>}
         </p>
       )}
-      <p className="m-0">{t('planner.customOnly')}</p>
+      {hint && <p className="m-0">{t('planner.customOnly')}</p>}
     </div>
   );
 }
@@ -116,7 +121,7 @@ function Swatches({ planner, keys, item, options, current, onChoose }) {
           );
         })}
       </fieldset>
-      {item.id === 'paint' && <CustomNote planner={planner} keys={keys} item={item} />}
+      <CustomNote planner={planner} keys={keys} item={item} />
     </>
   );
 }

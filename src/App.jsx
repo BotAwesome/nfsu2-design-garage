@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import game from './data/game.json';
 import { createI18n } from './i18n/index.js';
 import { I18nContext, useI18n } from './i18n/react.js';
@@ -8,7 +8,8 @@ import Planner from './ui/planner/Planner.jsx';
 import ResetAsk from './ui/planner/ResetAsk.jsx';
 import { usePlanner } from './ui/planner/usePlanner.js';
 import TopBar from './ui/TopBar.jsx';
-import Welcome from './ui/Welcome.jsx';
+import VersionAsk from './ui/VersionAsk.jsx';
+import { VersionContext } from './ui/version.js';
 import { useGarage } from './ui/useGarage.js';
 import { usePage } from './ui/usePage.js';
 
@@ -77,6 +78,11 @@ function Garage({ prefs, onPrefs }) {
     planner: () => <Planner game={game} garage={garage} state={planner} />,
     garage: () => <div className={garage.file ? 'grid' : 'mx-auto grid w-full max-w-3xl'}><MyGarage game={game} garage={garage} onDesign={design} /></div>,
   };
+  // A backup of nfsu2.xyz means the player is on Revived: switch there, whatever was chosen.
+  const web = !!base.file?.save.web;
+  useEffect(() => {
+    if (web) onPrefs({ version: 'revived' });
+  }, [web, onPrefs]);
   // The planner fills the window instead of growing below it (planner.css).
   const fit = page === 'planner';
 
@@ -87,7 +93,7 @@ function Garage({ prefs, onPrefs }) {
         <main className="@container grid min-w-0 gap-3">{content[page]()}</main>
       </div>
       {!fit && <footer className="px-2 py-4 text-center text-xs text-soft italic">{t('footer.source')}</footer>}
-      <Welcome />
+      {!prefs.version && <VersionAsk onPick={(version) => onPrefs({ version })} />}
       {asking && <ResetAsk onAnswer={answer} />}
     </div>
   );
@@ -97,6 +103,8 @@ export default function App() {
   const [prefs, setPrefs] = useState(loadPrefs);
   const i18n = useMemo(() => createI18n(prefs.lang, prefs.units), [prefs.lang, prefs.units]);
 
+  const onPrefs = useCallback((patch) => setPrefs((p) => ({ ...p, ...patch })), []);
+
   useEffect(() => {
     savePrefs(prefs);
     document.documentElement.lang = prefs.lang;
@@ -104,7 +112,9 @@ export default function App() {
 
   return (
     <I18nContext value={i18n}>
-      <Garage prefs={prefs} onPrefs={(patch) => setPrefs((p) => ({ ...p, ...patch }))} />
+      <VersionContext value={prefs.version ?? 'revived'}>
+        <Garage prefs={prefs} onPrefs={onPrefs} />
+      </VersionContext>
     </I18nContext>
   );
 }

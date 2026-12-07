@@ -1,6 +1,7 @@
 // The garage of the opened savegame: career slots and "My Cars", filled and free, and what can be
 // done with the chosen car.
 import { CUSTOM_CARS } from '../data/custom.js';
+import { physicsId } from '../save/garage.js';
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useI18n } from '../i18n/react.js';
@@ -10,10 +11,12 @@ import { carName } from './names.js';
 import { carPicture } from './pictures.js';
 import { slotName } from './slotName.js';
 import { PHONE, reveal } from './useMedia.js';
+import { useRevived } from './version.js';
 import Glyph from './Glyph.jsx';
 
 export default function GarageSlots({ game, garage, onDesign }) {
   const { t, num } = useI18n();
+  const revived = useRevived();
   const { profile, edit, datasetName, drafts } = garage;
   const [picking, setPicking] = useState(null); // slot that gets a car
   const [removing, setRemoving] = useState(null); // slot that loses its car
@@ -25,9 +28,9 @@ export default function GarageSlots({ game, garage, onDesign }) {
   };
   const cars = game[datasetName].cars;
   const nameOf = (carId) => carName(cars.find((c) => c.id === carId));
-  const known = (car) => cars.some((c) => c.id === car.carId);
+  const known = (car) => cars.some((c) => c.id === physicsId(car));
   // Custom cars of nfsu2.xyz have a name but no tuning data: shown, not editable here.
-  const titleOf = (car) => (known(car) ? nameOf(car.carId) : CUSTOM_CARS.find((c) => c.id === car.carId)?.name ?? t('garage.unknown'));
+  const titleOf = (car) => (car.custom ? CUSTOM_CARS.find((c) => c.id === car.carId)?.name : known(car) ? nameOf(car.carId) : null) ?? t('garage.unknown');
 
   const career = profile.slots.filter((s) => s.group !== 'myCars');
   const mine = profile.slots.filter((s) => s.group === 'myCars');
@@ -44,7 +47,7 @@ export default function GarageSlots({ game, garage, onDesign }) {
             <span className="text-xs text-soft">{slotName(t, slot)}</span>
             {known(car) && <img src={carPicture(car.carId)} alt="" width="400" height="225" className="h-auto w-full max-w-56 justify-self-center" />}
             <span className="max-w-full truncate max-md:whitespace-normal">{titleOf(car)}</span>
-            <span className="text-xs text-soft">{t('garage.parts', { n: num(car.parts.length, 0) })}{slot.unlocked && <> · <Glyph name="unlock" /> {t('garage.unlocked')}</>}</span>
+            {slot.unlocked && <span className="text-xs text-soft"><Glyph name="unlock" /> {t('garage.unlocked')}</span>}
             {drafts[garage.draftKey(car)] && <span className="text-xs text-amber">● {t('garage.changed')}</span>}
           </button>
         ) : (
@@ -65,7 +68,7 @@ export default function GarageSlots({ game, garage, onDesign }) {
         <section className="grid gap-2" aria-labelledby="garage-career">
           <h3 id="garage-career" className="subtitle m-0">{t('garage.careerCars')}</h3>
           <ul className={grid}>{career.map(card)}</ul>
-          {career.some((s) => s.group.startsWith('extra')) && <p className="m-0 text-xs text-soft italic">{t('garage.webSlots')}</p>}
+          {revived && career.some((s) => s.group.startsWith('extra')) && <p className="m-0 text-xs text-soft italic">{t('garage.webSlots')}</p>}
         </section>
         <section className="grid gap-2" aria-labelledby="garage-mine">
           <h3 id="garage-mine" className="subtitle m-0">{t('garage.myCars', { n: filled.length, max: mine.length })}</h3>

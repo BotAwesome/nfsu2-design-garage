@@ -320,21 +320,23 @@ export default function Stage({ state, custom, car3d, keys, focus, error, onPick
             {POSES.map(([part, label]) => <button type="button" key={part} className="stage-button" aria-pressed={pose[part]} onClick={() => flip(part)}>{t(label)}</button>)}
             {garage && <button type="button" className="stage-button" aria-pressed={pose.dark} onClick={() => flip('dark')}>{t('planner.view.lightsOff')}</button>}
             {bounces && <button type="button" className="stage-button" aria-pressed={pose.bounce} onClick={() => flip('bounce')}>{t('planner.view.bounce')}</button>}
-            <button type="button" className="stage-button" onClick={state.closeFolder}>{t('planner.closeFolder')}</button>
+          </div>
+          <div className="stage-tools stage-folder">
+            <button type="button" className="stage-button" title={t('planner.closeFolder')} onClick={state.closeFolder}><Glyph name="folder" /> <span>{t('planner.closeFolder')}</span></button>
           </div>
         </>
       ) : (
         <div className="stage-still">
           <img src={carPicture(state.carId)} alt="" />
           <div className="stage-offer">
-            {state.folder && !error
-              ? <p className="stage-note" role="status">{t('planner.loading')}</p>
-              : (
-                <>
-                  {state.remembered && !state.folder && <button type="button" className="gbtn gbtn-run" onClick={state.reconnect}><Glyph name="cube" /> {t('planner.reconnect', { folder: state.remembered.name })}</button>}
-                  <button type="button" className={`gbtn ${state.remembered && !state.folder ? '' : 'gbtn-run'}`} onClick={pick}><Glyph name="folder" /> {t('planner.openFolder')}</button>
-                </>
-              )}
+            {state.folder && !error && <p className="stage-note" role="status">{t('planner.loading')}</p>}
+            {state.folder && error && <button type="button" className="gbtn" onClick={pick}><Glyph name="folder" /> {t('planner.otherFolder')}</button>}
+            {!state.folder && (
+              <>
+                {state.remembered && <button type="button" className="gbtn gbtn-run" onClick={state.reconnect}><Glyph name="cube" /> {t('planner.reconnect', { folder: state.remembered.name })}</button>}
+                <button type="button" className={`gbtn ${state.remembered ? '' : 'gbtn-run'}`} onClick={pick}><Glyph name="folder" /> {t('planner.openFolder')}</button>
+              </>
+            )}
             <p className="stage-note stage-hint">{t('planner.folderHint')}</p>
             {(state.folderError || error) && <p className="stage-note text-amber" role="alert">{t(error ? 'planner.failed3d' : 'planner.wrongFolder')}</p>}
           </div>

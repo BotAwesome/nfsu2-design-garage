@@ -2,19 +2,26 @@
 
 export const rgbOf = (hex) => (hex ? [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)) : null);
 
-/** The colour an item shows right now, or null. */
-export function colourOf(planner, keys, id) {
+/** The own colour (nfsu2.xyz) of an item's current choice, or null. `custom` is { [part slot]: { [colour key]: own } }. */
+export function ownOf(planner, keys, id, custom) {
   const item = planner.item(id);
-  return item ? rgbOf(planner.current(item, keys)?.rgb) : null;
+  const option = item && planner.current(item, keys);
+  return (option && custom?.[item.slots[0]]?.[option.key]) || null;
+}
+
+/** The colour an item shows right now, or null; with `custom`, the car's own colour where it has one. */
+export function colourOf(planner, keys, id, custom = null) {
+  const item = planner.item(id);
+  return ownOf(planner, keys, id, custom)?.colour ?? (item ? rgbOf(planner.current(item, keys)?.rgb) : null);
 }
 
 const FINISHES = { GLOSS: { mirror: 0.3, metal: 0 }, METAL: { mirror: 0.26, metal: 0.9 }, PEARL: { mirror: 0.45, metal: 0.55 }, CUSTOMPAINT: { mirror: 0.55, metal: 0.75 } };
 const finishOf = (name) => FINISHES[name?.match(/^[A-Z]+/)?.[0]] ?? FINISHES.GLOSS;
 
-/** `custom` holds the own colours of the car's savegame by colour key (nfsu2.xyz); they replace the swatch's colour. */
+/** `custom` holds the own colours of the car's savegame by part slot and colour key (nfsu2.xyz); they replace the swatch's colour. */
 function paintOf(planner, keys, id, fallback, custom) {
   const option = planner.current(planner.item(id), keys);
-  const own = custom?.[option?.key];
+  const own = ownOf(planner, keys, id, custom);
   if (own) return { colour: own.colour, ...(own.shimmer ? FINISHES.PEARL : FINISHES.GLOSS), shimmer: own.shimmer };
   const colour = rgbOf(option?.rgb);
   return colour ? { colour, ...finishOf(option.name) } : fallback;
@@ -32,11 +39,11 @@ export function tintOf(name) {
 export function lookOf(planner, keys, custom = null) {
   const body = paintOf(planner, keys, 'paint', { colour: [128, 130, 134], ...FINISHES.GLOSS }, custom);
   const tint = tintOf(planner.current(planner.item('tint'), keys)?.name);
-  const neon = colourOf(planner, keys, 'neon');
+  const neon = colourOf(planner, keys, 'neon', custom);
   // Each neon zone with its colour, brighter than the swatch, and whether it pulses.
   const glow = (id) => {
     const option = planner.current(planner.item(id), keys);
-    const colour = rgbOf(option?.rgb);
+    const colour = colourOf(planner, keys, id, custom);
     return colour && colour.some(Boolean) ? { colour: colour.map((v) => Math.min(255, v * 2)), pulse: / PULSE$/.test(option.name) } : null;
   };
   return {
@@ -44,12 +51,12 @@ export function lookOf(planner, keys, custom = null) {
     spoiler: paintOf(planner, keys, 'spoilerPaint', body, custom),
     mirror: paintOf(planner, keys, 'mirrorPaint', body, custom),
     roof: paintOf(planner, keys, 'roofPaint', body, custom),
-    rim: colourOf(planner, keys, 'rimPaint'),
-    caliper: colourOf(planner, keys, 'caliperPaint'),
-    exhaust: colourOf(planner, keys, 'exhaustPaint'),
-    headlight: colourOf(planner, keys, 'headlightColour'),
+    rim: colourOf(planner, keys, 'rimPaint', custom),
+    caliper: colourOf(planner, keys, 'caliperPaint', custom),
+    exhaust: colourOf(planner, keys, 'exhaustPaint', custom),
+    headlight: colourOf(planner, keys, 'headlightColour', custom),
     audio: paintOf(planner, keys, 'audioPaint', body, custom),
-    engine: colourOf(planner, keys, 'enginePaint'),
+    engine: colourOf(planner, keys, 'enginePaint', custom),
     neons: Object.fromEntries(['neon', 'neonEngine', 'neonCabin', 'neonTrunk'].map((id) => [id, glow(id)])),
     tint,
     neon: neon && neon.some(Boolean) ? neon.map((v) => Math.min(255, v * 2)) : null,

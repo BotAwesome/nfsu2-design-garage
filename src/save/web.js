@@ -67,21 +67,24 @@ export function linkModParts(modparts, profile, gone = []) {
 export const isWebBackup = (names) => names.some((n) => ['settings.ini', 'registry.txt', 'autosave-profiles.txt'].includes(n) || /(^|\/)(GARAGE|MODPARTS)\.DAT$/.test(n));
 
 /**
- * The own paint colours of a car: { [colour key]: { colour: [r, g, b], shimmer: [r, g, b] | null } }.
+ * The own colours of a car: { [part slot]: { [colour key]: { colour: [r, g, b], shimmer: [r, g, b] | null } } }.
  * MODPARTS.DAT keeps each as two entries of kind 11 (car handle and hash, 8 bytes of data, colour key,
- * part id, kind): the first holds the base colour, the second the shimmer colour, both as 3f, flag, r, g, b, ...
+ * part id, kind): the first holds the base colour, the second the shimmer colour, both as slot, flag, r, g, b, ...
+ * The slot is that of the colour in the car record (0x3f body paint, 0x49 rim paint, ...).
  */
 export function customColours(modparts, carHash, carHandle = 0) {
   const out = {};
   if (!modparts || !isModParts(modparts)) return out;
   const v = view(modparts);
   for (let at = MODPARTS.start; at < modparts.length; at += MODPARTS.size) {
-    // The entry names its car by handle (the slot) and hash; the first byte of the data is the part slot, 0x3f the body paint.
-    if (v.getUint32(at + 28, true) !== 11 || (v.getUint32(at + 4, true) !== carHash && (!carHandle || v.getUint32(at, true) !== carHandle)) || modparts[at + 8] !== 0x3f) continue;
+    // The entry names its car by handle (the slot) and hash.
+    if (v.getUint32(at + 28, true) !== 11 || (v.getUint32(at + 4, true) !== carHash && (!carHandle || v.getUint32(at, true) !== carHandle))) continue;
+    const slot = modparts[at + 8];
     const key = v.getUint32(at + 16, true);
     const rgb = [modparts[at + 10], modparts[at + 11], modparts[at + 12]];
-    if (!out[key]) out[key] = { colour: rgb, shimmer: null };
-    else if (!out[key].shimmer) out[key].shimmer = rgb;
+    const colours = (out[slot] ??= {});
+    if (!colours[key]) colours[key] = { colour: rgb, shimmer: null };
+    else if (!colours[key].shimmer) colours[key].shimmer = rgb;
   }
   return out;
 }
@@ -114,31 +117,36 @@ export function customCars(modparts) {
 }
 
 const KEY_COUNT = 170;
+const TAG = { from: 28, to: 712 };
+
+/** The tag of a custom car's identity: FNV-1a 64 over the part section of the base car's record, as eight bytes. */
+export function identityTag(record) {
+  let hash = 0xcbf29ce484222325n;
+  for (let i = TAG.from; i < TAG.to; i++) hash = BigInt.asUintN(64, (hash ^ BigInt(record[i])) * 0x100000001b3n);
+  const out = new Uint8Array(8);
+  view(out).setBigUint64(0, hash, true);
+  return out;
+}
 
 /**
  * A copy of MODPARTS.DAT in which the custom car of one slot has `keys` for its look. The profile keeps holding the
- * base car; only the keys that differ from the car's stock keys are written, four to an entry. A slot that has no
- * identity yet gets one, with the tags of an identity on the same base car (their meaning is not known); null when
- * there is none to copy.
+ * base car; only the keys that differ from the car's stock keys are written, four to an entry. `record` is the base
+ * car's record in that slot: the identity carries its tag.
  */
-export function writeCustomCar(modparts, handle, { car, base, keys, stock }) {
+export function writeCustomCar(modparts, handle, { car, base, keys, stock, record }) {
   const v = view(modparts);
   const entries = [];
   for (let at = MODPARTS.start; at < modparts.length; at += MODPARTS.size) entries.push(modparts.slice(at, at + MODPARTS.size));
   const word = (e, i) => view(e).getUint32(i * 4, true);
   const identity = (e) => word(e, 7) === KIND_CUSTOM_CAR && word(e, 3) === 0;
-  const mine = entries.find((e) => identity(e) && word(e, 0) === handle);
-  let fresh = null;
-  if (!mine || word(mine, 1) !== car || word(mine, 2) !== base) {
-    const like = entries.find((e) => identity(e) && word(e, 2) === base);
-    if (!like) return null;
-    fresh = like.slice();
-    const f = view(fresh);
-    f.setUint32(0, handle, true);
-    f.setUint32(4, car, true);
-    f.setUint32(16, (Math.random() * 0x100000000) >>> 0 || 1, true);
-  }
-  const id = word(fresh ?? mine, 4);
+  const old = entries.find((e) => identity(e) && word(e, 0) === handle);
+  let id = old && word(old, 1) === car && word(old, 2) === base ? word(old, 4) : 0;
+  id ||= (Math.random() * 0x100000000) >>> 0 || 1;
+  const me = new Uint8Array(MODPARTS.size);
+  const m = view(me);
+  [handle, car, base, 0, id].forEach((w, i) => m.setUint32(i * 4, w, true));
+  me.set(identityTag(record), 20);
+  m.setUint32(28, KIND_CUSTOM_CAR, true);
   const kept = entries.filter((e) => !(word(e, 0) === handle && (word(e, 7) === KIND_CUSTOM_PARTS || identity(e))));
   const changed = [];
   for (let slot = 0; slot < KEY_COUNT; slot++) if (keys[slot] !== stock[slot] && keys[slot]) changed.push([slot, keys[slot]]);
@@ -156,7 +164,7 @@ export function writeCustomCar(modparts, handle, { car, base, keys, stock }) {
     w.setUint32(28, KIND_CUSTOM_PARTS, true);
     parts.push(e);
   }
-  const all = [...kept, fresh ?? mine, ...parts];
+  const all = [...kept, me, ...parts];
   const out = new Uint8Array(MODPARTS.start + all.length * MODPARTS.size);
   out.set(modparts.subarray(0, MODPARTS.start));
   view(out).setUint32(8, all.length, true);

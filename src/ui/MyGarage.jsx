@@ -5,11 +5,13 @@ import GarageSlots from './GarageSlots.jsx';
 import { Window } from './kit.jsx';
 import Glyph from './Glyph.jsx';
 import { pickSave } from './pickSave.js';
+import { useRevived } from './version.js';
 
 /** The savegame screen: open a file, pick one of your cars, save it back. */
 /** `onDesign(key)` opens a car of the savegame in the planner. */
 export default function MyGarage({ game, garage, onDesign }) {
   const { t, num } = useI18n();
+  const revived = useRevived();
   const input = useRef(null);
   const { file, profile } = garage;
 
@@ -31,8 +33,8 @@ export default function MyGarage({ game, garage, onDesign }) {
         {!file ? (
           <>
             <button type="button" className="gbtn gbtn-big" onClick={choose}><Glyph name="folder" /> {t('garage.open')}</button>
-            <p className="m-0 text-center text-sm text-soft italic">{t('garage.hint')}</p>
-            <p className="m-0 text-center text-xs text-soft italic">{t('garage.where')}</p>
+            <p className="m-0 text-center text-sm text-soft italic">{t(revived ? 'garage.hintRevived' : 'garage.hint')}</p>
+            {!revived && <p className="m-0 text-center text-xs text-soft italic">{t('garage.where')}</p>}
           </>
         ) : (
           <>
@@ -40,7 +42,7 @@ export default function MyGarage({ game, garage, onDesign }) {
               <p className="m-0 text-sm text-soft italic">
                 {t('garage.loaded', { file: file.save.fileName, n: num(profile.cars.length, 0) })}
                 {garage.unsaved && <span className="block text-amber">{t('garage.unsaved')}</span>}
-                {file.save.web && <span className="block text-xs text-lime">{t('garage.web')}</span>}
+                {file.save.web && revived && <span className="block text-xs text-lime">{t('garage.web')}</span>}
                 <span className="block text-xs">{t('garage.kept')}</span>
               </p>
               <div className="flex flex-wrap items-center gap-2">

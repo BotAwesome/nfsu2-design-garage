@@ -3,10 +3,12 @@ import { useI18n } from '../../i18n/react.js';
 import Glyph from '../Glyph.jsx';
 import Modal, { autofocus } from '../Modal.jsx';
 import { pickSave } from '../pickSave.js';
+import { useRevived } from '../version.js';
 
 /** Asked once the game folder is chosen and no savegame is open yet. */
 export default function SaveOffer({ garage, onEnd }) {
   const { t } = useI18n();
+  const revived = useRevived();
   const input = useRef(null);
   // A closed file dialog leaves the question open; anything else answers it.
   const choose = async () => {
@@ -25,7 +27,7 @@ export default function SaveOffer({ garage, onEnd }) {
   return (
     <Modal title={t('planner.askSave')} onClose={() => onEnd(false)}>
       <p className="mt-0 text-sm italic">{t('planner.askSaveText')}</p>
-      <p className="text-xs text-soft italic">{t('garage.where')}</p>
+      <p className="text-xs text-soft italic">{t(revived ? 'garage.hintRevived' : 'garage.where')}</p>
       {/* Inside the dialog: what is outside cannot be clicked while it is open. */}
       <input ref={input} type="file" className="sr-only" tabIndex={-1} aria-label={t('garage.open')} onChange={take} />
       <form method="dialog" className="flex flex-wrap justify-end gap-2">

@@ -6,6 +6,7 @@ import { pickTarget } from '../../planner/pick.js';
 import Glyph from '../Glyph.jsx';
 import { Window } from '../kit.jsx';
 import { plannerCars } from '../../data/custom.js';
+import { useRevived } from '../version.js';
 import { carName } from '../names.js';
 import { slotName } from '../slotName.js';
 import Picker from './Picker.jsx';
@@ -61,6 +62,7 @@ function focusOf(category, itemId, items) {
 
 export default function Planner({ game, garage, state }) {
   const { t, num } = useI18n();
+  const revived = useRevived();
   const { planner, keys, original, category, car } = state;
   const { car3d, thumbs, error, fail } = useCar3d(state);
   const [compare, setCompare] = useState(false);
@@ -133,7 +135,7 @@ export default function Planner({ game, garage, state }) {
               </optgroup>
             )}
             <optgroup label={t('planner.newCar')}>
-              {plannerCars(game).map((c) => <option key={c.id} value={c.id}>{carName(c)}</option>)}
+              {plannerCars(game, revived).map((c) => <option key={c.id} value={c.id}>{carName(c)}</option>)}
             </optgroup>
           </select>
         </label>

@@ -6,6 +6,7 @@ import { defaultConfig } from '../src/state.js';
 import { ORDERS, stockFacts } from '../src/stock.js';
 
 const game = JSON.parse(readFileSync(new URL('../src/data/game.json', import.meta.url), 'utf8'));
+const newcars = JSON.parse(readFileSync(new URL('../src/data/newcars.json', import.meta.url), 'utf8'));
 
 test('base values match the dyno of an untouched car', () => {
   for (const dataset of ['original', 'installed']) {
@@ -26,6 +27,6 @@ test('the list can be ordered by every value', () => {
   assert.ok([...values].sort(ORDERS.mass)[0].kg <= values[0].kg);
 });
 
-test('every car has its own picture', () => {
-  for (const car of game.installed.cars) assert.ok(existsSync(new URL(`../src/assets/cars/${car.id}.webp`, import.meta.url)), car.id);
+test('every car has its own picture, the custom ones of nfsu2.xyz too', () => {
+  for (const car of [...game.installed.cars, ...Object.keys(newcars.cars).map((id) => ({ id }))]) assert.ok(existsSync(new URL(`../src/assets/cars/${car.id}.webp`, import.meta.url)), car.id);
 });

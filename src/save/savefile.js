@@ -165,8 +165,7 @@ function putCustomLook(save, path, target, keys, carIds) {
   const field = target.group === 'extra2' ? 'modparts2' : 'modparts';
   const profile = next.profiles.find((p) => p.path === path);
   if (!profile[field]) throw new SaveError('save.customCar');
-  const bytes = writeCustomCar(profile[field].bytes, nameHash(handleName(target.group, target.slot)), { car: nameHash(target.carId), base: nameHash(custom.base), keys, stock: custom.keys });
-  if (!bytes) throw new SaveError('save.customCar');
+  const bytes = writeCustomCar(profile[field].bytes, nameHash(handleName(target.group, target.slot)), { car: nameHash(target.carId), base: nameHash(custom.base), keys, stock: custom.keys, record: recordOf({ profile: profile.bytes, garage: profile.garage?.bytes, garage2: profile.garage2?.bytes }, target.group, target.slot) });
   const profiles = next.profiles.map((p) => (p.path !== path ? p : describe({ ...p, [field]: { ...p[field], bytes }, [`${field}Changed`]: true }, carIds)));
   return { ...next, profiles };
 }

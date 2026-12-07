@@ -30,6 +30,8 @@ texture files or anything extracted from them (meshes, textures): decided by the
 `nfs.py` reads `GEOMETRY.BIN`/`TEXTURES.BIN` (JDLZ blocks; HUFF textures are skipped), parts are found
 by the hash of their name (`<CAR>_KIT00_<PART>_A`). Car space: x forward, y left, z up; the wheel
 model shows its face towards -y. Wheel positions come from the car type table in `GlobalB.lzc`.
+The three custom cars are rendered the same way from a game folder whose `CARS/<car>` holds the mod's files
+(`render_cars.py HS2000 INTEGRA IMPREZA25 --game <folder>`); their wheel places come from `src/data/newcars.json`.
 
 ## Headless helper
 
@@ -119,8 +121,34 @@ Pages are chosen by the address hash (`src/ui/usePage.js`).
 
 Phone means narrower than 48rem (`PHONE` in `src/ui/useMedia.js`, the same width in `src/index.css`): pages
 as a bottom bar. Check 320 and 375 px. The planner is three columns from 80rem, car and choices side by side
-from 56rem, stacked below; on a phone its categories are one row of symbols and the stage keeps only the
-button that closes the folder.
+from 56rem, stacked below; on a phone its categories are one row of symbols and the stage keeps only its
+symbol buttons (close the folder, copy and save the picture), no view buttons.
 
 The owner wants no stock emoji: symbols come from `src/ui/Glyph.jsx`, the logo from `src/ui/Logo.jsx`.
 Texts stay short.
+Wording in all 8 languages: "savegame" (Spielstand) everywhere, never backup or profile for the whole thing; "open" =
+pick a file, "download" = hand a file to the browser, "save" = write it; undo/redo in the planner, "reset part" per
+item, "discard all" for everything; "random" for every dice; "slot" only for garage slots, decals have "positions".
+
+## Versions and custom cars (Underground 2 Revived)
+
+The player picks the game once (`prefs.version`: `original` = PC game, `revived` = nfsu2.xyz; `VersionAsk.jsx`,
+switch in the top bar, `ui/version.js`). Original hides the custom cars, slots 6-20 hints and own-colour notes;
+opening a nfsu2.xyz backup switches to Revived. Most players are on Revived.
+
+Revived has three custom cars (HS2000 = S2000, INTEGRA, IMPREZA25). The profile holds each as the stock car it is
+built on (RSX, RSX, IMPREZAWRX); `MODPARTS.DAT` names it per slot handle (kind 12: handle, car hash, base hash, 0, id,
+tag, kind) and keeps its changed parts (kind 15: handle, four packed slot numbers, four keys, id). The tag is FNV-1a 64
+over bytes 28..712 of the base car's record (`identityTag`). `savefile.js` (`withCustom`, `putCustomLook`) turns that
+into a car with its own name and keys; the Savegame Editor tunes it as its base car (`physicsId`). Own colours are kind
+11 entries by part slot and colour key (`customColours`).
+`tools/extract_newcars.mjs <folder>` writes `src/data/newcars.json` (names, part keys, numbers) from the mod's
+`NEWCARS.DAT`; `data/custom.js` merges it. The model files are not in the repository: `MODS=<folder> npm run deploy`
+puts them on the page branch (`mods/<car>/`), `planner/game/files.js` reads them from there. The mods' licence needs
+the author's approval before every public release.
+
+The first visit shows one dialog (`VersionAsk.jsx`: a few lines on what the tool does, then the version question).
+Revived players mostly have no PC game folder: the planner's gate (`FolderGate.jsx`) says so and points to the
+Savegame Editor. Saving is one step in the planner: "Apply and save" (`ToSave.jsx`) puts the look into the garage and
+calls `garage.askSave()`; the top bar's `SaveButton.jsx` answers it (a question for a file the browser may write, a
+download otherwise). After a ZIP the status line names the way back into nfsu2.xyz (savegames, restore) and links to it.

@@ -3,6 +3,7 @@ import { useI18n } from '../../i18n/react.js';
 import { download } from '../download.js';
 import Glyph from '../Glyph.jsx';
 import { plannerCars } from '../../data/custom.js';
+import { useRevived } from '../version.js';
 import { carName } from '../names.js';
 import { itemLabel, optionLabel } from './names.js';
 
@@ -44,6 +45,7 @@ export function Changes({ state, onShow }) {
 /** Saved plans: keep this look, bring one back, or take it to another car. */
 export function Plans({ state, game }) {
   const { t } = useI18n();
+  const revived = useRevived();
   const [name, setName] = useState('');
   const nameOf = (id) => carName(plannerCars(game).find((c) => c.id === id));
   const keep = (event) => {
@@ -74,7 +76,7 @@ export function Plans({ state, game }) {
         {t('planner.copyTo')}
         <select value="" onChange={(e) => state.copyTo(e.target.value)}>
           <option value="" disabled>{t('planner.chooseCar')}</option>
-          {plannerCars(game).filter((c) => c.id !== state.carId).map((c) => <option key={c.id} value={c.id}>{carName(c)}</option>)}
+          {plannerCars(game, revived).filter((c) => c.id !== state.carId).map((c) => <option key={c.id} value={c.id}>{carName(c)}</option>)}
         </select>
       </label>
       <Share state={state} carName={nameOf(state.carId)} />

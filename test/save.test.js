@@ -133,7 +133,7 @@ test('own paint colours come from the kind 11 entries of MODPARTS.DAT, and nfsu2
   v.setUint32(4, 1, true);
   v.setUint32(8, list.length, true);
   list.forEach((e, i) => file.set(e, 16 + i * 32));
-  assert.deepEqual(customColours(file, 0x3455d6b), { [0xb8bcbde4]: { colour: [16, 12, 207], shimmer: [135, 0, 122] } });
+  assert.deepEqual(customColours(file, 0x3455d6b), { 0x3f: { [0xb8bcbde4]: { colour: [16, 12, 207], shimmer: [135, 0, 122] } } });
   assert.deepEqual(customColours(null, 1), {});
   assert.ok(isWebBackup(['NFS Underground 2/A/A', 'settings.ini']));
   assert.ok(isWebBackup(['NFS Underground 2/A/MODPARTS.DAT']));
@@ -161,11 +161,8 @@ test('custom cars of nfsu2.xyz come from MODPARTS.DAT (kind 12 names the car, ki
 });
 
 test('writing a custom car keeps its identity and stores only the parts that differ from stock', async () => {
-  const { customCars, writeCustomCar } = await import('../src/save/web.js');
-  const entries = [
-    [0x4448504d, 1, 2, 0, 3, 0, 0, 3],
-    [0xa5, 0x60f35fdc, 0xdb7c, 0, 0x1ac92cf2, 7, 8, 12],
-  ];
+  const { customCars, identityTag, writeCustomCar } = await import('../src/save/web.js');
+  const entries = [[0x4448504d, 1, 2, 0, 3, 0, 0, 3]];
   const bytes = new Uint8Array(16 + entries.length * 32);
   const v = new DataView(bytes.buffer);
   v.setUint32(0, 0x504d324e, true); v.setUint32(4, 1, true); v.setUint32(8, entries.length, true);
@@ -173,12 +170,15 @@ test('writing a custom car keeps its identity and stores only the parts that dif
   const stock = Array.from({ length: 170 }, (_, i) => 1000 + i);
   const keys = stock.slice();
   [1, 7, 16, 29, 30].forEach((s) => { keys[s] = 5000 + s; });
-  const next = writeCustomCar(bytes, 0xa5, { car: 0x60f35fdc, base: 0xdb7c, keys, stock });
-  const found = customCars(next).get(0xa5);
+  const record = Uint8Array.from({ length: 2034 }, (_, i) => i % 251);
+  const made = writeCustomCar(bytes, 0xa5, { car: 0x60f35fdc, base: 0xdb7c, keys, stock, record });
+  const found = customCars(made).get(0xa5);
+  assert.equal(found.car, 0x60f35fdc);
+  assert.equal(found.base, 0xdb7c);
   assert.deepEqual(found.overrides.slice(0, 5), [[1, 5001], [7, 5007], [16, 5016], [29, 5029], [30, 5030]]);
-  assert.equal(found.id, 0x1ac92cf2);
-  // Back to stock: no entries of parts are left.
-  assert.deepEqual(customCars(writeCustomCar(next, 0xa5, { car: 0x60f35fdc, base: 0xdb7c, keys: stock, stock })).get(0xa5).overrides, []);
-  // No identity of that base car to copy: nothing is written.
-  assert.equal(writeCustomCar(bytes, 0xa6, { car: 0x60f35fdc, base: 0x1234, keys, stock }), null);
+  // The identity carries the tag of the base car's record, and a rewrite keeps its id.
+  assert.deepEqual(made.slice(16 + 32 + 20, 16 + 32 + 28), identityTag(record));
+  const again = writeCustomCar(made, 0xa5, { car: 0x60f35fdc, base: 0xdb7c, keys: stock, stock, record });
+  assert.equal(customCars(again).get(0xa5).id, found.id);
+  assert.deepEqual(customCars(again).get(0xa5).overrides, []);
 });

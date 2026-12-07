@@ -11,7 +11,7 @@ export const stock = { ...stockcars, ...Object.fromEntries(CUSTOM_IDS.map((id) =
 const MAKERS = { HS2000: ['Honda', 'S2000'], INTEGRA: ['Acura', 'Integra'], IMPREZA25: ['Subaru', 'Impreza 2.5 RS'] };
 /** Like the entries of the game data's car list, for the lists of the planner. */
 export const CUSTOM_CARS = CUSTOM_IDS.map((id) => ({ id, maker: MAKERS[id]?.[0] ?? '', name: `${MAKERS[id]?.[0] ?? ''} ${MAKERS[id]?.[1] ?? id}`.trim() }));
-/** The cars the planner can plan: the game's and the custom ones. */
-export const plannerCars = (game) => [...game.original.cars, ...CUSTOM_CARS];
+/** The cars the planner can plan: the game's, and the custom ones of Underground 2 Revived. */
+export const plannerCars = (game, revived = true) => (revived ? [...game.original.cars, ...CUSTOM_CARS] : game.original.cars);
 /** The stock car each custom car is built on: the profile holds the car as that one. */
 export const BASE_OF = { HS2000: 'RSX', INTEGRA: 'RSX', IMPREZA25: 'IMPREZAWRX' };

@@ -38,3 +38,10 @@ test('the app carries its own name', () => {
   assert.equal(createI18n('de', 'metric').t('app.title'), 'Design Garage');
   for (const { messages } of LANGUAGES) assert.ok(!Object.values(messages).some((text) => text.includes('Dyno Garage')));
 });
+
+test('the version is unset until the player picks one, and only the two known ones are kept', () => {
+  assert.equal(sanitizePrefs(null).version, null);
+  assert.equal(sanitizePrefs({ version: 'revived' }).version, 'revived');
+  assert.equal(sanitizePrefs({ version: 'original' }).version, 'original');
+  assert.equal(sanitizePrefs({ version: 'x' }).version, null);
+});

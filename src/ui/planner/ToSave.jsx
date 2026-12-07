@@ -7,7 +7,9 @@ import { plannerCars } from '../../data/custom.js';
 import { carName } from '../names.js';
 import { carPicture } from '../pictures.js';
 import { slotName } from '../slotName.js';
+import { pickSave } from '../pickSave.js';
 import { PHONE, reveal } from '../useMedia.js';
+import { useRevived } from '../version.js';
 
 /** Into the savegame: the player picks the garage slot the look goes into. */
 export default function ToSave({ state, game, garage }) {
@@ -16,8 +18,20 @@ export default function ToSave({ state, game, garage }) {
   const [unlock, setUnlock] = useState(false);
   const [agreed, setAgreed] = useState(null); // key of the slot whose car may be replaced
   const action = useRef(null);
+  const opener = useRef(null);
+  const revived = useRevived();
 
-  if (!garage.file) return <p className="m-0 text-sm italic">{t('planner.needSave')} <a className="text-lime underline" href="#garage">{t('garage.title')}</a></p>;
+  // Without a savegame the panel offers to open one right here.
+  if (!garage.file) {
+    return (
+      <div className="grid justify-items-start gap-3">
+        <p className="m-0 text-sm italic">{t('planner.needSave')}</p>
+        <button type="button" className="gbtn gbtn-run" onClick={() => pickSave(garage, opener.current)}><Glyph name="folder" /> {t('garage.open')}</button>
+        <p className="m-0 text-xs text-soft italic">{t(revived ? 'garage.hintRevived' : 'garage.where')}</p>
+        <input ref={opener} type="file" className="sr-only" tabIndex={-1} aria-label={t('garage.open')} onChange={(e) => { const [blob] = e.target.files; if (blob) garage.open(blob); e.target.value = ''; }} />
+      </div>
+    );
+  }
 
   const mine = state.slots.filter((s) => s.group === 'myCars');
   const filled = mine.filter((s) => s.car);
@@ -48,9 +62,11 @@ export default function ToSave({ state, game, garage }) {
     // On a phone the button is below all the slots.
     if (matchMedia(PHONE).matches) reveal(action.current, 'nearest');
   };
-  const write = () => {
+  // The look goes into the garage; with `save` the savegame is written right after it.
+  const write = (save) => {
     setAgreed(null);
     state.write(target, unlocking, ['planner.written', { slot: slotName(t, target) }]);
+    if (save) garage.askSave();
   };
 
   return (
@@ -97,9 +113,10 @@ export default function ToSave({ state, game, garage }) {
             <span>{t('planner.unlock')}</span>
           </label>
         )}
-        <button type="button" className="gbtn gbtn-run" disabled={!ready} onClick={write}>
-          <Glyph name="editor" /> {t(kind === 'apply' ? 'planner.writeCar' : kind === 'replace' ? 'planner.writeReplace' : 'planner.writeSlot')}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="gbtn gbtn-run" disabled={!ready} onClick={() => write(true)}><Glyph name="save" /> {t('planner.saveNow')}</button>
+          <button type="button" className="gbtn" disabled={!ready} onClick={() => write(false)}>{t('planner.applyOnly')}</button>
+        </div>
         <p className="m-0 text-xs text-soft italic">{garage.unsaved ? t('planner.thenSave') : t('planner.writeHint', { n: num(state.slots.filter((s) => !s.car).length, 0) })}</p>
       </div>
     </div>

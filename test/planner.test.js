@@ -303,3 +303,16 @@ test('every category, item and kind of choice has a name', () => {
   }
   for (const place of DECAL_PLACES) assert.ok(`planner.place.${place.id}` in en, place.id);
 });
+
+test('a car\'s own colours (nfsu2.xyz) replace the swatch of the part slot they belong to', () => {
+  const planner = openPlanner(data, stock, '350Z');
+  const rim = planner.item('rimPaint');
+  const option = planner.options(rim).find((o) => o.rgb);
+  const keys = planner.choose(rim, planner.stock, option.key);
+  const plain = lookOf(planner, keys);
+  const own = lookOf(planner, keys, { [rim.slots[0]]: { [option.key]: { colour: [1, 2, 3], shimmer: null } } });
+  assert.notDeepEqual(plain.rim, [1, 2, 3]);
+  assert.deepEqual(own.rim, [1, 2, 3]);
+  // The body paint slot does not touch the rims.
+  assert.deepEqual(lookOf(planner, keys, { 63: { [option.key]: { colour: [1, 2, 3], shimmer: null } } }).rim, plain.rim);
+});
