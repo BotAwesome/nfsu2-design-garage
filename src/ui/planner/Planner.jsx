@@ -5,6 +5,7 @@ import { DECAL_PLACES } from '../../planner/model.js';
 import { pickTarget } from '../../planner/pick.js';
 import Glyph from '../Glyph.jsx';
 import { Window } from '../kit.jsx';
+import { plannerCars } from '../../data/custom.js';
 import { carName } from '../names.js';
 import { slotName } from '../slotName.js';
 import Picker from './Picker.jsx';
@@ -128,11 +129,11 @@ export default function Planner({ game, garage, state }) {
           <select value={car ? `save:${car.key}` : state.carId} onChange={(e) => state.pickCar(e.target.value)}>
             {state.saveCars.length > 0 && (
               <optgroup label={t('planner.fromSave')}>
-                {state.saveCars.map((c) => <option key={c.key} value={`save:${c.key}`}>{slotName(t, c)}: {carName(game.original.cars.find((g) => g.id === c.carId))}</option>)}
+                {state.saveCars.map((c) => <option key={c.key} value={`save:${c.key}`}>{slotName(t, c)}: {carName(plannerCars(game).find((g) => g.id === c.carId))}</option>)}
               </optgroup>
             )}
             <optgroup label={t('planner.newCar')}>
-              {game.original.cars.map((c) => <option key={c.id} value={c.id}>{carName(c)}</option>)}
+              {plannerCars(game).map((c) => <option key={c.id} value={c.id}>{carName(c)}</option>)}
             </optgroup>
           </select>
         </label>

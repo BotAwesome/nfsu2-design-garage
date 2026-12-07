@@ -30,3 +30,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Custom cars of nfsu2.xyz
+
+The model files of the cars HS2000, INTEGRA and IMPREZA25 are not in this repository. They are put on the published page branch only (`MODS=<folder> npm run deploy`), with the permission of their author, who approves each release first.

@@ -9,4 +9,4 @@ const NAMES = {
   A3: 'Audi A3', ECLIPSE: 'Mitsubishi Eclipse', TT: 'Audi TT', RX8: 'Mazda RX-8', G35: 'Infiniti G35', '3000GT': 'Mitsubishi 3000GT',
 };
 
-export const carName = (car) => NAMES[car.id] ?? `${car.maker} ${car.id}`;
+export const carName = (car) => NAMES[car.id] ?? car.name ?? `${car.maker} ${car.id}`;

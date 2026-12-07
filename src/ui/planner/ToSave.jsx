@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { useI18n } from '../../i18n/react.js';
 import { intoSlot } from '../../planner/design.js';
 import Glyph from '../Glyph.jsx';
+import { plannerCars } from '../../data/custom.js';
 import { carName } from '../names.js';
 import { carPicture } from '../pictures.js';
 import { slotName } from '../slotName.js';
@@ -25,7 +26,7 @@ export default function ToSave({ state, game, garage }) {
     ['career', t('garage.careerCars'), state.slots.filter((s) => s.group !== 'myCars')],
     ['mine', t('garage.myCars', { n: filled.length, max: mine.length }), [...filled, ...(empty ? [empty] : [])]],
   ];
-  const known = (car) => game.original.cars.find((c) => c.id === car.carId);
+  const known = (car) => plannerCars(game).find((c) => c.id === car.carId);
   const titleOf = (car) => (known(car) ? carName(known(car)) : t('garage.unknown'));
 
   // To start with: the slot of the car being planned, else a free one.

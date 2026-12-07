@@ -3,13 +3,16 @@
 // saving.
 import { useEffect, useRef, useState } from 'react';
 import career from '../data/career.json';
+import { BASE_OF, CUSTOM_IDS, stock as allStock } from '../data/custom.js';
 import stockCars from '../data/stockcars.json';
 import { forget, keep, recall } from '../keep.js';
 import { changesFor, editTunes, hasChanges, openCar, switchCarMode, withTunes } from '../save/garage.js';
-import { changeCar, exportSave, finishCareer, openSave, putLook, putStockCar, relinkGarage, removeCar, revealShops, setMoney, unlockParts } from '../save/savefile.js';
+import { changeCar, exportSave, finishCareer, openSave, putLook, putStockCar, registerCustomCars, relinkGarage, removeCar, revealShops, setMoney, unlockParts } from '../save/savefile.js';
 import { packSession, unpackSession } from '../save/session.js';
 import { SaveError } from '../save/errors.js';
 import { download } from './download.js';
+
+registerCustomCars(Object.fromEntries(CUSTOM_IDS.map((id) => [id, { ...allStock[id], base: BASE_OF[id], record: stockCars[BASE_OF[id]] }])));
 
 const KEPT = 'savegame';
 
@@ -26,7 +29,7 @@ function carryOver(save, edit) {
 }
 
 export function useGarage(game) {
-  const carIds = game.original.cars.map((c) => c.id);
+  const carIds = [...game.original.cars.map((c) => c.id), ...CUSTOM_IDS];
   // { save, saved, original, handle, disk, backedUp, profile, dirty }: `saved` is the savegame as
   // opened or last written, `dirty` says that the garage was changed since.
   const [file, setFile] = useState(null);

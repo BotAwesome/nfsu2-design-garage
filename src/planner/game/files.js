@@ -1,5 +1,6 @@
 // The player's own game folder as a source of files. Everything is read on this computer and stays
 // in memory: no file of the game is copied, stored or sent.
+import { CUSTOM_IDS } from '../../data/custom.js';
 import { forget, keep, recall } from '../../keep.js';
 
 const PROBE = 'CARS/240SX/GEOMETRY.BIN';
@@ -36,6 +37,22 @@ function listReader(files) {
   };
 }
 
+const CUSTOM_FILE = new RegExp(`^CARS/(${CUSTOM_IDS.join('|')})/([^/]+)$`, 'i');
+
+/**
+ * The custom cars of nfsu2.xyz are not part of any game folder: their model files sit beside the page, in mods/<car>/
+ * (with the owner's permission, see THIRD-PARTY.md). They are read from there, the other files from the player's folder.
+ */
+function withMods(read) {
+  return async (path) => {
+    const found = CUSTOM_FILE.exec(path);
+    if (!found || typeof document === 'undefined' || !/^https?:/.test(document.baseURI)) return read(path);
+    const response = await fetch(new URL(`mods/${found[1].toUpperCase()}/${found[2].toUpperCase()}`, document.baseURI)).catch(() => null);
+    if (!response?.ok) return read(path);
+    return new Uint8Array(await response.arrayBuffer());
+  };
+}
+
 /** Accepts the game folder or its CARS folder; throws if it is neither. */
 async function gameSource(read, name) {
   for (const prefix of ['', 'CARS/']) {
@@ -46,7 +63,7 @@ async function gameSource(read, name) {
       return {
         name,
         read(path) {
-          if (!cache.has(path)) cache.set(path, inside(path).catch((error) => { cache.delete(path); throw error; }));
+          if (!cache.has(path)) cache.set(path, withMods(inside)(path).catch((error) => { cache.delete(path); throw error; }));
           return cache.get(path);
         },
       };

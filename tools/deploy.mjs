@@ -1,7 +1,7 @@
 // Publishes dist/index.html to the gh-pages branch, which GitHub Pages serves.
 // usage: npm run deploy   (tests, builds, then pushes; history of the branch is kept)
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,6 +24,19 @@ try {
   }
   copyFileSync(join(root, 'dist', 'index.html'), join(work, 'index.html'));
   writeFileSync(join(work, '.nojekyll'), '');
+  // Model files of the custom cars of nfsu2.xyz: kept out of this repository, taken from the folder named in MODS
+  // and put on the page branch only. Needs the author's approval before anything is published.
+  const mods = process.env.MODS;
+  if (!mods) throw new Error('Set MODS to the folder with the custom cars (one folder per car).');
+  rmSync(join(work, 'mods'), { recursive: true, force: true });
+  for (const car of ['HS2000', 'INTEGRA', 'IMPREZA25']) {
+    for (const file of ['GEOMETRY.BIN', 'TEXTURES.BIN', 'PARTS_ANIMATIONS.BIN', 'VINYLS.BIN']) {
+      const from = join(mods, car, file);
+      if (!existsSync(from)) continue;
+      mkdirSync(join(work, 'mods', car), { recursive: true });
+      copyFileSync(from, join(work, 'mods', car, file));
+    }
+  }
   git(work, 'add', '--all');
   if (!git(work, 'status', '--porcelain')) {
     console.log('The published page is already up to date.');

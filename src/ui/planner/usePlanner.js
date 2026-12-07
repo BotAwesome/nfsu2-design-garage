@@ -1,11 +1,12 @@
 // The planner's state: which car is planned, its part keys with undo, saved plans and the game folder.
 // Plans are kept in this browser as the slots that differ from the dealer's car.
 import { useEffect, useMemo, useState } from 'react';
-import planners from '../../data/planner.json';
-import stock from '../../data/stockcars.json';
+import { planners, stock } from '../../data/custom.js';
 import { applyDesign, intoSlot, readDesign, writeDesign } from '../../planner/design.js';
 import { forgetFolder, fromFiles, fromHandle, fromServer, granted, recallFolder, rememberFolder } from '../../planner/game/files.js';
 import { openPlanner, SLOT_COUNT, transfer } from '../../planner/model.js';
+import { nameHash } from '../../save/records.js';
+import { handleName } from '../../save/slots.js';
 import { customColours } from '../../save/web.js';
 import { cleanSettings, randomLook } from '../../planner/random.js';
 
@@ -95,7 +96,11 @@ export function usePlanner(garage) {
   const keys = car ? savedDrafts[id] ?? car.keys : withDiff(planner.stock, state.drafts[carId]);
 
   // Own colours that nfsu2.xyz kept for this car in MODPARTS.DAT.
-  const custom = useMemo(() => (car ? customColours(garage.profile?.modparts?.bytes, car.hash) : null), [car?.hash, garage.profile?.modparts]);
+  const custom = useMemo(() => {
+    if (!car) return null;
+    const handle = nameHash(handleName(car.group, car.slot));
+    return { ...customColours(garage.profile?.modparts?.bytes, car.hash, handle), ...customColours(garage.profile?.modparts2?.bytes, car.hash, handle) };
+  }, [car?.hash, car?.key, garage.profile?.modparts, garage.profile?.modparts2]);
 
   const put = (next) => {
     if (car) setSavedDrafts((all) => ({ ...all, [id]: next }));

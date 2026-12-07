@@ -1,5 +1,6 @@
 // The garage of the opened savegame: career slots and "My Cars", filled and free, and what can be
 // done with the chosen car.
+import { CUSTOM_CARS } from '../data/custom.js';
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useI18n } from '../i18n/react.js';
@@ -25,7 +26,8 @@ export default function GarageSlots({ game, garage, onDesign }) {
   const cars = game[datasetName].cars;
   const nameOf = (carId) => carName(cars.find((c) => c.id === carId));
   const known = (car) => cars.some((c) => c.id === car.carId);
-  const titleOf = (car) => (known(car) ? nameOf(car.carId) : t('garage.unknown'));
+  // Custom cars of nfsu2.xyz have a name but no tuning data: shown, not editable here.
+  const titleOf = (car) => (known(car) ? nameOf(car.carId) : CUSTOM_CARS.find((c) => c.id === car.carId)?.name ?? t('garage.unknown'));
 
   const career = profile.slots.filter((s) => s.group !== 'myCars');
   const mine = profile.slots.filter((s) => s.group === 'myCars');
@@ -63,6 +65,7 @@ export default function GarageSlots({ game, garage, onDesign }) {
         <section className="grid gap-2" aria-labelledby="garage-career">
           <h3 id="garage-career" className="subtitle m-0">{t('garage.careerCars')}</h3>
           <ul className={grid}>{career.map(card)}</ul>
+          {career.some((s) => s.group.startsWith('extra')) && <p className="m-0 text-xs text-soft italic">{t('garage.webSlots')}</p>}
         </section>
         <section className="grid gap-2" aria-labelledby="garage-mine">
           <h3 id="garage-mine" className="subtitle m-0">{t('garage.myCars', { n: filled.length, max: mine.length })}</h3>
