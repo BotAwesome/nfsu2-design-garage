@@ -13,6 +13,7 @@ import { slotName } from './slotName.js';
 import { PHONE, reveal } from './useMedia.js';
 import { useRevived } from './version.js';
 import Glyph from './Glyph.jsx';
+import SlotPicker from './SlotPicker.jsx';
 
 export default function GarageSlots({ game, garage, onDesign }) {
   const { t, num } = useI18n();
@@ -20,6 +21,8 @@ export default function GarageSlots({ game, garage, onDesign }) {
   const { profile, edit, datasetName, drafts } = garage;
   const [picking, setPicking] = useState(null); // slot that gets a car
   const [removing, setRemoving] = useState(null); // slot that loses its car
+  const [moving, setMoving] = useState(null); // { how: 'copy' | 'swap', slot }: the slot whose car goes elsewhere
+  const [resetting, setResetting] = useState(null); // slot whose car goes back to series
   const actions = useRef(null);
   // On a phone the actions of the chosen car are below all the slots.
   const pick = (car) => {
@@ -37,6 +40,7 @@ export default function GarageSlots({ game, garage, onDesign }) {
   const filled = mine.filter((s) => s.car);
   const free = mine.find((s) => !s.car);
   const active = edit?.path === profile.path ? profile.slots.find((s) => s.key === edit.car.key) : null;
+  const carCount = profile.slots.filter((s) => s.car).length;
 
   const card = (slot) => {
     const { car } = slot;
@@ -90,6 +94,13 @@ export default function GarageSlots({ game, garage, onDesign }) {
             )}
           </div>
           {active.group !== 'myCars' && <p className="m-0 text-xs text-soft italic">{t('garage.unlockHint')}</p>}
+          {active.car.custom ? <p className="m-0 text-xs text-soft italic">{t('garage.customCar')}</p> : (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="gbtn" onClick={() => setMoving({ how: 'copy', slot: active })}><Glyph name="copy" /> {t('garage.copy')}</button>
+              <button type="button" className="gbtn" disabled={carCount < 2} onClick={() => setMoving({ how: 'swap', slot: active })}><Glyph name="swap" /> {t('garage.exchange')}</button>
+              <button type="button" className="gbtn" onClick={() => setResetting(active)}><Glyph name="undo" /> {t('garage.series')}</button>
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
             <button type="button" className="gbtn" disabled={!drafts[garage.draftKey(active.car)]} onClick={garage.revert}>{t('garage.revert')}</button>
             <button type="button" className="gbtn" onClick={garage.leave}>{t('garage.stop')}</button>
@@ -107,6 +118,34 @@ export default function GarageSlots({ game, garage, onDesign }) {
               <button className="gbtn" ref={autofocus}>{t('garage.cancel')}</button>
             </div>
             <CarGrid game={game} dataset={datasetName} current={picking.car?.carId} onPick={(car) => garage.addCar(picking, car.id, ['garage.done.added', { car: carName(car), slot: slotName(t, picking) }])} />
+          </form>
+        </Modal>
+      )}
+
+      {moving && (
+        <SlotPicker
+          title={t(moving.how === 'copy' ? 'garage.copyTitle' : 'garage.exchangeTitle', { car: titleOf(moving.slot.car) })}
+          hint={t(moving.how === 'copy' ? 'garage.copyHint' : 'garage.exchangeHint')}
+          slots={profile.slots.filter((s) => s.key !== moving.slot.key && (moving.how === 'copy' || s.car))}
+          label={(s) => titleOf(s.car)}
+          note={(s) => (s.car && moving.how === 'copy' ? t('garage.willReplace') : s.car?.custom ? t('garage.customShort') : null)}
+          disabled={(s) => moving.how === 'swap' && !!s.car?.custom}
+          onPick={(to) => {
+            const { how, slot } = moving;
+            setMoving(null);
+            if (how === 'copy') garage.copyCar(slot, to, ['garage.done.copied', { car: titleOf(slot.car), slot: slotName(t, to) }]);
+            else garage.swapCars(slot, to, ['garage.done.exchanged', { a: slotName(t, slot), b: slotName(t, to) }]);
+          }}
+          onClose={() => setMoving(null)}
+        />
+      )}
+
+      {resetting && (
+        <Modal title={t('garage.seriesTitle', { car: titleOf(resetting.car) })} onClose={() => setResetting(null)}>
+          <p className="text-sm italic">{t('garage.seriesText')}</p>
+          <form method="dialog" className="flex flex-wrap justify-end gap-2">
+            <button className="gbtn" onClick={() => garage.resetCar(resetting, ['garage.done.series', { car: titleOf(resetting.car) }])}><Glyph name="undo" /> {t('garage.series')}</button>
+            <button className="gbtn gbtn-run" ref={autofocus}>{t('garage.keep')}</button>
           </form>
         </Modal>
       )}

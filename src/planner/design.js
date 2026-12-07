@@ -1,20 +1,22 @@
 // A look as a small JSON text, to pass on. It holds the car and the part keys that differ from the
 // dealer's car, nothing else of a savegame.
 import { LOOK_SLOTS, openPlanner } from './model.js';
+import { cleanOwn, ownFromList, ownToList } from './own.js';
 
 const MAX_LENGTH = 65536;
 const isKey = (value) => Number.isInteger(value) && value >= 0 && value <= 0xffffffff;
 
 const short = (value) => String(value ?? '').trim().slice(0, 40);
 
-/** The look of `keys` on the planner's car as text, under a name and, if given, an author. */
-export function writeDesign(planner, keys, name, author = '') {
+/** The look of `keys` on the planner's car as text, under a name and, if given, an author; `own` adds own colours. */
+export function writeDesign(planner, keys, name, author = '', own = null) {
   const parts = Object.fromEntries(LOOK_SLOTS.filter((slot) => keys[slot] !== planner.stock[slot]).map((slot) => [slot, keys[slot]]));
-  return JSON.stringify({ app: 'design-garage', kind: 'design', version: 1, car: planner.carId, name: short(name), ...(short(author) && { author: short(author) }), parts }, null, 1);
+  const colours = ownToList(cleanOwn(own));
+  return JSON.stringify({ app: 'design-garage', kind: 'design', version: 1, car: planner.carId, name: short(name), ...(short(author) && { author: short(author) }), parts, ...(colours.length && { colours }) }, null, 1);
 }
 
 /**
- * Reads such a text: { carId, name, author, keys, missing }, with `keys` built on the dealer's car. Only parts
+ * Reads such a text: { carId, name, author, keys, own, missing }, with `keys` built on the dealer's car. Only parts
  * the planner offers for that car get through, so a stranger's file cannot put anything else into a
  * savegame; `missing` counts the rest. Null if the text is no design.
  */
@@ -38,7 +40,7 @@ export function readDesign(text, data, stock) {
     if (planner.allows(Number(slot), key)) keys[Number(slot)] = key;
     else missing++;
   }
-  return { carId: found.car, name: short(found.name), author: short(found.author), keys, missing };
+  return { carId: found.car, name: short(found.name), author: short(found.author), keys, own: ownFromList(found.colours), missing };
 }
 
 /** Puts a look on a car: its look slots are taken over, everything else of the car stays. */

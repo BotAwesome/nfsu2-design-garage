@@ -133,7 +133,7 @@ test('own paint colours come from the kind 11 entries of MODPARTS.DAT, and nfsu2
   v.setUint32(4, 1, true);
   v.setUint32(8, list.length, true);
   list.forEach((e, i) => file.set(e, 16 + i * 32));
-  assert.deepEqual(customColours(file, 0x3455d6b), { 0x3f: { [0xb8bcbde4]: { colour: [16, 12, 207], shimmer: [135, 0, 122] } } });
+  assert.deepEqual(customColours(file, 0x3455d6b), { 0x3f: { [0xb8bcbde4]: { colour: [16, 12, 207], shimmer: [135, 0, 122], flag: 0 } } });
   assert.deepEqual(customColours(null, 1), {});
   assert.ok(isWebBackup(['NFS Underground 2/A/A', 'settings.ini']));
   assert.ok(isWebBackup(['NFS Underground 2/A/MODPARTS.DAT']));
@@ -181,4 +181,32 @@ test('writing a custom car keeps its identity and stores only the parts that dif
   const again = writeCustomCar(made, 0xa5, { car: 0x60f35fdc, base: 0xdb7c, keys: stock, stock, record });
   assert.equal(customCars(again).get(0xa5).id, found.id);
   assert.deepEqual(customCars(again).get(0xa5).overrides, []);
+});
+
+test('own colours are written as nfsu2.xyz keeps them: base entry with hue, shimmer entry, the tag of the car', async () => {
+  const { customColours, hueOf, identityTag, mergeColours, writeOwnColours } = await import('../src/save/web.js');
+  const bytes = new Uint8Array(16 + 32);
+  const v = new DataView(bytes.buffer);
+  v.setUint32(0, 0x504d324e, true); v.setUint32(4, 1, true); v.setUint32(8, 1, true);
+  [0x4448504d, 1, 2, 0, 3, 0, 0, 3].forEach((w, j) => v.setUint32(16 + j * 4, w, true));
+  const record = Uint8Array.from({ length: 2034 }, (_, i) => (i * 7) % 251);
+  const made = writeOwnColours(bytes, 0x319a8ca1, 0x03455d6b, record, { 63: { 0xb8bcbde4: { colour: [16, 12, 207], shimmer: [135, 0, 122], flag: 0 } } });
+  const hex = (at) => [...made.slice(at, at + 32)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  // As in a real backup of that colour, apart from the tag (bytes 20 to 27).
+  const real = ['a18c9a316b5d45033f00100ccf00f100e4bdbcb8', 'a18c9a316b5d45033f0187007a010000e4bdbcb8'];
+  assert.equal(hex(16 + 32).slice(0, 40), real[0]);
+  assert.equal(hex(16 + 64).slice(0, 40), real[1]);
+  assert.equal(hex(16 + 32).slice(56), '0b000000');
+  assert.deepEqual(made.slice(16 + 32 + 20, 16 + 32 + 28), identityTag(record));
+  const read = customColours(made, 0x03455d6b, 0x319a8ca1);
+  assert.deepEqual(read[63][0xb8bcbde4], { colour: [16, 12, 207], shimmer: [135, 0, 122], flag: 0 });
+  // Hues as the game stores them.
+  assert.deepEqual([[227, 36, 27], [244, 244, 242], [0, 229, 255], [110, 0, 2], [26, 26, 26]].map(hueOf), [3, 60, 186, 359, 0]);
+  // Changing the car's colours writes the same entries again with the new tag; other cars' entries stay.
+  const merged = mergeColours(read, { 63: { 0xb8bcbde4: null }, 73: { 5: { colour: [1, 2, 3], shimmer: null } } });
+  const again = writeOwnColours(made, 0x319a8ca1, 0x03455d6b, record, merged);
+  assert.deepEqual(Object.keys(customColours(again, 0x03455d6b, 0x319a8ca1)), ['73']);
+  assert.equal(again.length, 16 + 32 * 2);
+  const other = writeOwnColours(made, 0x319a8ca2, 0x000ac6d1, record, { 63: { 9: { colour: [9, 9, 9], shimmer: null } } });
+  assert.equal(other.length, made.length + 32);
 });

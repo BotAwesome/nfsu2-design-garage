@@ -7,7 +7,9 @@ const CARBON_PANELS = ['carbonBody', 'carbonHood', 'carbonDoors', 'carbonTrunk']
 
 /** What the player can set for a throw of the whole car. */
 export const AREAS = ['body', 'wheels', 'paint', 'vinyls', 'decals', 'extras', 'audio'];
-export const CHOICES = { widebody: ['never', 'sometimes', 'always'], layers: ['any', 1, 2, 3, 4], decals: ['none', 'few', 'many'] };
+export const CHOICES = { widebody: ['never', 'sometimes', 'always'], layers: ['any', 1, 2, 3, 4], decals: ['none', 'few', 'some', 'many', 'full'] };
+/** How much a throw puts on the decal places: the share of places that get decals, and of the positions in them. */
+const DECAL_LEVELS = { few: [0.35, 0.4], some: [0.6, 0.6], many: [1, 0.85], full: [1, 1] };
 /** `off` names single items and decal places (`decal-hood`) that a throw leaves as they are. */
 export const DEFAULT_SETTINGS = { areas: AREAS.filter((a) => a !== 'audio'), widebody: 'sometimes', layers: 'any', decals: 'few', carbon: true, off: [] };
 
@@ -102,12 +104,13 @@ export function randomLook(planner, keys, only, random = Math.random, settings =
       }
     },
     decals: () => {
-      // None: bare. Few: some places, partly filled, or the car drowns in them. Many: every place, nearly full.
+      // None: bare. Few and some: some places, partly filled, or the car drowns in them. Many: every place, nearly
+      // full. Full: every position of every place.
       const places = DECAL_PLACES.filter((place) => !off.has(`decal-${place.id}`));
       for (const place of places) for (let i = 0; i < 8; i++) next[place.first + i] = 0;
-      for (const place of settings.decals === 'none' ? [] : places) {
-        if (settings.decals === 'many') next = randomPlace(planner, next, place, random, 0.85);
-        else if (chance(0.35)) next = randomPlace(planner, next, place, random, 0.4);
+      const [used, share] = DECAL_LEVELS[settings.decals] ?? [0, 0];
+      for (const place of used ? places : []) {
+        if (used === 1 || chance(used)) next = randomPlace(planner, next, place, random, share);
       }
     },
     extras: () => {

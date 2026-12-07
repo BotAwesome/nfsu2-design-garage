@@ -5,7 +5,7 @@ import { DECAL_PLACES } from '../../planner/model.js';
 import { pickTarget } from '../../planner/pick.js';
 import Glyph from '../Glyph.jsx';
 import { Window } from '../kit.jsx';
-import { plannerCars } from '../../data/custom.js';
+import { CUSTOM_IDS, plannerCars } from '../../data/custom.js';
 import { useRevived } from '../version.js';
 import { carName } from '../names.js';
 import { slotName } from '../slotName.js';
@@ -13,7 +13,7 @@ import Picker from './Picker.jsx';
 import { changedItems, Changes, Plans } from './PlanBar.jsx';
 import RandomPanel from './RandomPanel.jsx';
 import FolderGate from './FolderGate.jsx';
-import { CustomPaint } from './Options.jsx';
+import { CustomPaint, OwnColours } from './Options.jsx';
 import SaveOffer from './SaveOffer.jsx';
 import Stage from './Stage.jsx';
 import ToSave from './ToSave.jsx';
@@ -73,6 +73,8 @@ export default function Planner({ game, garage, state }) {
   if (!state.folder) return <FolderGate state={state} />;
 
   const found = planner.categories.find((c) => c.id === category) ?? planner.categories[0];
+  // What the colour pickers under the paints change; the own colours of the custom cars are not written into a savegame yet.
+  const ownEdit = { set: state.setOwn, fromSave: state.fromSave, customCar: CUSTOM_IDS.includes(state.carId) };
   const changedIn = (c) => {
     if (c.id === 'vinyls') return c.items.filter((i) => keys[i.slots[0]] !== original[i.slots[0]] || i.colours.some((x) => keys[x.slots[0]] !== original[x.slots[0]])).length;
     if (c.id === 'decals') return keys.slice(97, 153).filter((k, i) => k !== original[97 + i]).length;
@@ -142,7 +144,7 @@ export default function Planner({ game, garage, state }) {
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="gbtn plan-tool" onClick={state.undo} disabled={!state.canUndo} title={t('planner.undo')}><Glyph name="undo" /> <span>{t('planner.undo')}</span></button>
           <button type="button" className="gbtn plan-tool" onClick={state.redo} disabled={!state.canRedo} title={t('planner.redo')}><Glyph name="redo" /> <span>{t('planner.redo')}</span></button>
-          <button type="button" className="gbtn plan-tool" onClick={() => state.setKeys([...original])} disabled={keys.every((k, i) => k === original[i])} title={t('planner.reset')}><Glyph name="trash" /> <span>{t('planner.reset')}</span></button>
+          <button type="button" className="gbtn plan-tool" onClick={() => { state.setKeys([...original]); state.clearOwn(); }} disabled={keys.every((k, i) => k === original[i]) && !state.own} title={t('planner.reset')}><Glyph name="trash" /> <span>{t('planner.reset')}</span></button>
           {/* Only the 3D car can show how it was. */}
           {car3d && !error && <button type="button" className="gbtn" aria-pressed={compare} onClick={() => setCompare((v) => !v)}>{t('planner.compare')}</button>}
           <button type="button" className="gbtn plan-tool" aria-expanded={panel === 'random'} title={t('planner.random')} onClick={() => toggle('random')}><Glyph name="dice" /> <span>{t('planner.random')}</span></button>
@@ -180,6 +182,7 @@ export default function Planner({ game, garage, state }) {
             {panel === 'changes' && <Changes state={state} onShow={show} />}
             {!panel && (
               <CustomPaint value={state.custom}>
+              <OwnColours value={ownEdit}>
               <Picker
                 key={`${state.carId} ${found.id} ${state.thrown}`}
                 category={found.id}
@@ -191,6 +194,7 @@ export default function Planner({ game, garage, state }) {
                 onItem={state.setItemId}
                 onKeys={state.setKeys}
               />
+              </OwnColours>
               </CustomPaint>
             )}
           </div>

@@ -253,9 +253,18 @@ export async function openCar3d(source, data, carId) {
     if (pose.trunk) {
       const { found } = ownModel(parts.trunk, ['_A', '_B']);
       if (found) {
-        const { high } = boxOf(found);
+        const { low, high } = boxOf(found);
         const { axis, angle } = turnOf('TRUNK_REG', { axis: [0, 1, 0], angle: 1.2 });
         moves.trunk = hinge(axis, angle, [high[0], 0, topAt(found, high[0]) ?? high[2]]);
+        // A rear window that lies in the lid (hatchbacks, SUVs) opens with it, and so do the decals on it;
+        // on a sedan the window sits on the body and stays.
+        const reach = 0.05;
+        for (const g of groups) {
+          if (g.tag !== 'decals' || g.place !== 'rearWindow') continue;
+          const at = [0, 0, 0];
+          for (let i = 0; i < g.position.length; i += 3) for (let a = 0; a < 3; a++) at[a] += g.position[i + a] / (g.position.length / 3);
+          if (at.every((v, a) => v >= low[a] - reach && v <= high[a] + reach)) g.hinged = 'trunk';
+        }
       }
     }
     if (pose.hood) {

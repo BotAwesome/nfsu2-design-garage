@@ -15,7 +15,7 @@ export default function RandomPanel({ state }) {
   const label = {
     widebody: { never: 'planner.randomNever', sometimes: 'planner.randomSometimes', always: 'planner.randomAlways' },
     layers: { any: 'planner.randomAny' },
-    decals: { none: 'planner.randomNever', few: 'planner.randomFew', many: 'planner.randomMany' },
+    decals: { none: 'planner.randomNever', few: 'planner.randomFew', some: 'planner.randomSome', many: 'planner.randomMany', full: 'planner.randomFull' },
   };
   const rows = [
     ['widebody', t('planner.item.widebody'), 'body'],
@@ -67,6 +67,19 @@ export default function RandomPanel({ state }) {
         <div key={name} className="grid gap-1">
           <span className="text-sm text-soft italic">{title}</span>
           <Filters name={`random-${name}`} label={title} value={settings[name]} onChange={(v) => setRandom({ [name]: v })} values={CHOICES[name].map((v) => [v, label[name][v] ? t(label[name][v]) : String(v)])} />
+          {name === 'decals' && settings.decals !== 'none' && (
+            <fieldset className="m-0 grid gap-1 border-0 p-0">
+              <legend className="mb-1 p-0 text-sm text-soft italic">{t('planner.randomPlaces')}</legend>
+              <div className="chips">
+                {partsOf('decals').map(([id, place]) => (
+                  <label key={id} className="chip">
+                    <input type="checkbox" className="sr-only" checked={on('decals', id)} onChange={(e) => keep('decals', id, e.target.checked)} />
+                    {on('decals', id) && <Glyph name="check" className="mr-1" />}{place}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
         </div>
       ))}
       {view === 'simple' ? (

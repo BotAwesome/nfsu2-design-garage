@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/react.js';
 import { colourOf, rgbOf } from '../../planner/look.js';
+import { flagOf, fromHex, toHex } from '../../planner/own.js';
 import Glyph from '../Glyph.jsx';
 import { useRevived } from '../version.js';
 import { itemLabel, optionLabel } from './names.js';
@@ -68,27 +69,54 @@ export function Filters({ name, label, values, value, onChange }) {
   );
 }
 
-/** The own colours of the open savegame's car by part slot and colour key (from nfsu2.xyz), or null. */
+/** The own colours of the car on screen by part slot and colour key: those of its savegame (nfsu2.xyz) with the planner's own on top. */
 export const CustomPaint = createContext(null);
+/** What the colour pickers need: `set(slot, key, own)` (undefined takes it back, null hides one of the savegame), `fromSave`, `customCar`. */
+export const OwnColours = createContext(null);
 
-/** Under the body paint always: own colours exist only on Revived; under any colour, the car's own one when it has it. */
+/** A colour picker that passes on its value a moment after the last change, so dragging does not rebuild the car all the time. */
+function ColourInput({ value, onCommit, label }) {
+  const [draft, setDraft] = useState(value);
+  const timer = useRef(null);
+  useEffect(() => setDraft(value), [value]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const change = (hex) => {
+    setDraft(hex);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => onCommit(hex), 120);
+  };
+  return <input type="color" aria-label={label} title={label} value={draft} onChange={(e) => change(e.target.value)} className="h-9 w-14 cursor-pointer rounded border border-soft bg-transparent p-0.5" />;
+}
+
+/** Under a paint: its own colour (Revived), any colour with an optional shimmer, replacing the chosen one on this car. */
 function CustomNote({ planner, keys, item }) {
   const { t } = useI18n();
   const revived = useRevived();
-  const own = useContext(CustomPaint)?.[item.slots[0]]?.[planner.current(item, keys)?.key];
-  const dot = (rgb, label) => <span className="inline-block h-4 w-4 rounded-full border border-soft align-middle" style={{ background: `rgb(${rgb.join(' ')})` }} title={label} />;
-  // The hint that own colours exist only on nfsu2.xyz sits under the body paint; the car's own colours under any colour.
-  const hint = item.id === 'paint';
-  if (!revived || (!own && !hint)) return null;
+  const colours = useContext(CustomPaint);
+  const edit = useContext(OwnColours);
+  const option = planner.current(item, keys);
+  const paintable = ['PAINT', 'RIM_PAINT', 'CALIPER_PAINT'].includes(item.source?.shared);
+  if (!revived || !paintable || !option?.rgb || !edit) return null;
+  const slot = item.slots[0];
+  const own = colours?.[slot]?.[option.key] ?? null;
+  const stockColour = rgbOf(option.rgb);
+  const set = (change) => edit.set(slot, option.key, { colour: own?.colour ?? stockColour, shimmer: own?.shimmer ?? null, flag: own?.flag ?? flagOf(option.name), ...change });
+  const kept = !!edit.fromSave?.[slot]?.[option.key];
   return (
-    <div className="mt-3 grid gap-1 rounded-lg border border-soft p-2 text-sm italic text-soft">
-      {own && (
-        <p className="m-0 text-white">
-          {t('planner.customOwn')} {dot(own.colour, t('planner.customBase'))} {t('planner.customBase')}
-          {own.shimmer && <> {dot(own.shimmer, t('planner.customShimmer'))} {t('planner.customShimmer')}</>}
-        </p>
-      )}
-      {hint && <p className="m-0">{t('planner.customOnly')}</p>}
+    <div className="mb-3 grid gap-2 rounded-lg border border-soft p-2 text-sm">
+      <p className="m-0 font-semibold italic">{t('planner.ownColour')}</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2 text-soft italic">{t('planner.customBase')}
+          <ColourInput label={t('planner.customBase')} value={toHex(own?.colour ?? stockColour)} onCommit={(hex) => set({ colour: fromHex(hex) })} />
+        </label>
+        <label className="slot-check">
+          <input type="checkbox" checked={!!own?.shimmer} onChange={(e) => set({ shimmer: e.target.checked ? (own?.shimmer ?? own?.colour ?? stockColour) : null })} />
+          <span>{t('planner.customShimmer')}</span>
+        </label>
+        {own?.shimmer && <ColourInput label={t('planner.customShimmer')} value={toHex(own.shimmer)} onCommit={(hex) => set({ shimmer: fromHex(hex) })} />}
+        {own && <button type="button" className="gbtn" onClick={() => edit.set(slot, option.key, kept ? null : undefined)}>{t('planner.ownReset')}</button>}
+      </div>
+      <p className="m-0 text-xs text-soft italic">{t('planner.ownHint')}{edit.customCar && <> {t('planner.ownCustomCar')}</>}</p>
     </div>
   );
 }
@@ -109,6 +137,7 @@ function Swatches({ planner, keys, item, options, current, onChoose }) {
           values={groups.map((g) => [g, g ? t(`planner.finish.${g}`) : itemLabel(t, item)])}
         />
       )}
+      <CustomNote planner={planner} keys={keys} item={item} />
       <fieldset className="swatches">
         <legend className="sr-only">{itemLabel(t, item)}</legend>
         {options.filter((o) => (o.group ?? '') === shown).map((o) => {
@@ -121,7 +150,6 @@ function Swatches({ planner, keys, item, options, current, onChoose }) {
           );
         })}
       </fieldset>
-      <CustomNote planner={planner} keys={keys} item={item} />
     </>
   );
 }

@@ -94,6 +94,14 @@ test('a shared design comes back as it was and lets nothing else through', () =>
   assert.deepEqual([read.carId, read.name, read.author, read.missing], ['350Z', 'Night car', 'Racer', 0]);
   assert.deepEqual(read.keys, keys);
   assert.ok(!('author' in JSON.parse(writeDesign(planner, keys, 'x', ' '))));
+  // Own colours travel with a design; a stranger's file cannot bring colours the game cannot hold.
+  const own = { 63: { 3099377124: { colour: [16, 12, 207], shimmer: [135, 0, 122], flag: 0 } }, 73: { 5: null } };
+  const coloured = readDesign(writeDesign(planner, keys, 'x', '', own), data, stock);
+  assert.deepEqual(coloured.own, { 63: { 3099377124: { colour: [16, 12, 207], shimmer: [135, 0, 122], flag: 0 } } });
+  assert.deepEqual(readDesign(text, data, stock).own, {});
+  const bad = JSON.parse(text);
+  bad.colours = [[5, 1, [1, 2, 3], null, 0], [63, 1, [1, 2, 300], null, 0], [63, -1, [1, 2, 3], null, 0], [63, 7, [1, 2, 3], [4, 5], 0], 'x', [63, 9, [9, 8, 7], null, 9]];
+  assert.deepEqual(readDesign(JSON.stringify(bad), data, stock).own, { 63: { 9: { colour: [9, 8, 7], shimmer: null, flag: 0 } } });
 
   // A saved car keeps what is not part of its look.
   const saved = [...planner.stock];
@@ -237,6 +245,12 @@ test('the settings decide what a throw of the whole car does', () => {
     assert.equal(planner.kitOf(throwWith({ areas: ['body'], widebody: 'never' })), 0);
   }
   assert.ok(!planner.hasDecals(throwWith({ areas: ['decals'], decals: 'none' })), 'no decals when none are wanted');
+  const full = throwWith({ areas: ['decals'], decals: 'full' });
+  for (const place of DECAL_PLACES) {
+    assert.ok(planner.decalPlace(place, full).positions.every((position) => full[position.slots[0]] !== 0), `every position of ${place.id} is filled`);
+  }
+  const count = (decals) => Array.from({ length: 30 }, () => throwWith({ areas: ['decals'], decals })).reduce((n, keys) => n + DECAL_PLACES.reduce((m, place) => m + planner.decalPlace(place, keys).positions.filter((position) => keys[position.slots[0]] !== 0).length, 0), 0);
+  assert.ok(count('few') < count('some') && count('some') < count('many') && count('many') < count('full'), 'each level puts more decals on the car');
   const front = planner.item('frontBumper').slots[0];
   for (let i = 0; i < 20; i++) assert.equal(throwWith({ areas: ['body'], off: ['frontBumper'] })[front], planner.stock[front], 'a part left out stays');
   const hooded = randomPlace(planner, planner.stock, DECAL_PLACES[0], random, 1);

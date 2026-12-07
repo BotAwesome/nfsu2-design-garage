@@ -7,7 +7,8 @@ import { forgetFolder, fromFiles, fromHandle, fromServer, granted, recallFolder,
 import { openPlanner, SLOT_COUNT, transfer } from '../../planner/model.js';
 import { nameHash } from '../../save/records.js';
 import { handleName } from '../../save/slots.js';
-import { customColours } from '../../save/web.js';
+import { customColours, mergeColours } from '../../save/web.js';
+import { cleanOwn, ownFromList, ownToList } from '../../planner/own.js';
 import { cleanSettings, randomLook } from '../../planner/random.js';
 
 const STORE = 'nfsu2-planner';
@@ -22,7 +23,8 @@ function cleanPlan(plan) {
   const diff = Object.fromEntries(Object.entries(plan.diff ?? {})
     .filter(([slot, key]) => Number(slot) >= 0 && Number(slot) < SLOT_COUNT && Number.isInteger(key) && key >= 0 && key <= 0xffffffff));
   const author = String(plan.author ?? '').slice(0, 40);
-  return { id: String(plan.id), name: String(plan.name ?? '').slice(0, 40), carId: plan.carId, diff, ...(author && { author }) };
+  const own = ownToList(ownFromList(plan.own));
+  return { id: String(plan.id), name: String(plan.name ?? '').slice(0, 40), carId: plan.carId, diff, ...(author && { author }), ...(own.length && { own }) };
 }
 
 function load() {
@@ -50,6 +52,8 @@ function load() {
     category: typeof stored.category === 'string' ? stored.category : 'body',
     author: typeof stored.author === 'string' ? stored.author.slice(0, 40) : '',
     random: cleanSettings(stored.random),
+    // Own colours (Revived) per car being planned, not yet written into a savegame.
+    owns: Object.fromEntries(Object.entries(stored.owns ?? {}).slice(-40).map(([key, own]) => [key, cleanOwn(own, true)]).filter(([, own]) => Object.keys(own).length)),
   };
 }
 
@@ -102,6 +106,28 @@ export function usePlanner(garage) {
     return { ...customColours(garage.profile?.modparts?.bytes, car.hash, handle), ...customColours(garage.profile?.modparts2?.bytes, car.hash, handle) };
   }, [car?.hash, car?.key, garage.profile?.modparts, garage.profile?.modparts2]);
 
+  // What the car shows and the savegame gets: its colours in the savegame, the planner's own on top.
+  const own = state.owns[id] ?? null;
+  const colours = useMemo(() => mergeColours(custom ?? {}, own ?? {}), [custom, own]);
+  const setOwns = (change) => setState((s) => ({ ...s, owns: change(s.owns) }));
+  /** Sets (or with null takes away) the own colour that replaces the colour `key` in part slot `slot`. */
+  const setOwn = (slot, key, value) => setOwns((all) => {
+    const slots = { ...all[id], [slot]: { ...all[id]?.[slot], [key]: value } };
+    if (value === undefined) {
+      delete slots[slot][key];
+      if (!Object.keys(slots[slot]).length) delete slots[slot];
+    }
+    const { [id]: gone, ...rest } = all;
+    return Object.keys(slots).length ? { ...rest, [id]: slots } : rest;
+  });
+  /** Forgets the colours set in the planner for this car; those of the savegame stay. */
+  const clearOwn = () => setOwns(({ [id]: gone, ...rest }) => rest);
+  /** Takes over colours of a plan or design, onto the car `target` (the one on screen if left out). */
+  const takeOwn = (list, target = id) => {
+    const taken = ownFromList(list);
+    if (Object.keys(taken).length) setOwns((all) => ({ ...all, [target]: taken }));
+  };
+
   const put = (next) => {
     if (car) setSavedDrafts((all) => ({ ...all, [id]: next }));
     else setState((s) => ({ ...s, drafts: { ...s.drafts, [carId]: diffOf(next, planner.stock) } }));
@@ -133,20 +159,25 @@ export function usePlanner(garage) {
 
   /** Something is set up that a newly opened savegame would sit next to: a changed car, or a changed car of the savegame. */
   const hasWork = Object.values(state.drafts).some((diff) => Object.keys(diff).length > 0)
+    || Object.keys(state.owns).length > 0
     || (garage.file?.save.profiles ?? []).some((p) => p.cars.some((c) => savedDrafts[`${p.path}|${c.key}|${c.hash}`]?.some((k, i) => k !== c.keys[i])));
   /** Clears what is set up, car by car and in the savegame; saved plans stay. */
   const reset = () => {
-    setState((s) => ({ ...s, drafts: {}, savedDrafts: {}, saved: null }));
+    setState((s) => ({ ...s, drafts: {}, savedDrafts: {}, saved: null, owns: {} }));
     setHistory({});
     setNotice(null);
   };
 
-  const savePlan = (name) => setState((s) => ({ ...s, plans: [{ id: `${Date.now()}`, name, carId, diff: diffOf(keys, planner.stock) }, ...s.plans].slice(0, 60) }));
+  const savePlan = (name) => {
+    const list = ownToList(colours);
+    setState((s) => ({ ...s, plans: [{ id: `${Date.now()}`, name, carId, diff: diffOf(keys, planner.stock), ...(list.length && { own: list }) }, ...s.plans].slice(0, 60) }));
+  };
   const deletePlan = (planId) => setState((s) => ({ ...s, plans: s.plans.filter((p) => p.id !== planId) }));
   /** Puts a saved plan on the car on screen; a plan of another car is moved over as far as it fits. */
   const loadPlan = (plan) => {
     const from = openPlanner(planners, stock, plan.carId);
     const planned = withDiff(from.stock, plan.diff);
+    takeOwn(plan.own);
     if (plan.carId === carId) return setKeys(planned);
     const moved = transfer(from, planned, planner);
     setKeys(moved.keys);
@@ -158,6 +189,7 @@ export function usePlanner(garage) {
     const moved = transfer(planner, keys, to);
     setSaved(null);
     setState((s) => ({ ...s, carId: target, drafts: { ...s.drafts, [target]: diffOf(moved.keys, to.stock) } }));
+    takeOwn(ownToList(colours), target);
     setNotice(moved.missing ? ['planner.movedPartly', { n: moved.missing }] : ['planner.moved']);
   };
 
@@ -172,6 +204,7 @@ export function usePlanner(garage) {
       return false;
     }
     const target = openPlanner(planners, stock, design.carId);
+    takeOwn(ownToList(design.own), design.carId === carId ? id : design.carId);
     if (design.carId === carId) setKeys(applyDesign(keys, design.keys));
     else {
       const before = withDiff(target.stock, state.drafts[design.carId]);
@@ -185,7 +218,7 @@ export function usePlanner(garage) {
     setNotice(design.missing ? ['planner.importedPartly', { name, n: design.missing }] : ['planner.imported', { name }]);
     return true;
   };
-  const exportDesign = (name) => writeDesign(planner, keys, name, state.author);
+  const exportDesign = (name) => writeDesign(planner, keys, name, state.author, colours);
   const setAuthor = (value) => setState((s) => ({ ...s, author: value.slice(0, 40) }));
   const setRandom = (change) => setState((s) => ({ ...s, random: cleanSettings({ ...s.random, ...change }) }));
   /** Throws a new look, for one category or the whole car. Undo takes it back. */
@@ -197,13 +230,15 @@ export function usePlanner(garage) {
   /** Writes the look into a slot of the savegame's garage; `done` is the garage's message about it. */
   const write = (slot, unlock, done) => {
     const put = intoSlot(slot, carId, planner.stock, keys);
-    const failed = garage.putLook(put.target, put.keys, { unlock }, done);
+    const failed = garage.putLook(put.target, put.keys, { unlock, own: cleanOwn(own, true) }, done);
     if (failed) return setNotice(failed);
     const { path } = garage.profile;
     // Older unwritten looks and undo steps of what was in that slot would cover the new look.
     const stale = (entry) => entry.startsWith(`${path}|${slot.key}|`);
     setSavedDrafts((all) => Object.fromEntries(Object.entries(all).filter(([entry]) => !stale(entry) && !(car?.key === slot.key && entry === id))));
     if (car?.key !== slot.key) setHistory((all) => Object.fromEntries(Object.entries(all).filter(([entry]) => !stale(entry))));
+    // The own colours now live in the savegame.
+    setOwns((all) => Object.fromEntries(Object.entries(all).filter(([entry]) => entry !== id && !stale(entry))));
     // From now on the car in that slot is the one being planned.
     setSaved({ path, key: slot.key });
     // The garage's own message under the top bar says that it worked.
@@ -245,7 +280,7 @@ export function usePlanner(garage) {
   return {
     data: planners, planner, carId, keys, original, setKeys, undo, redo,
     canUndo: steps.past.length > 0, canRedo: steps.future.length > 0,
-    car, saveCars, slots: garage.profile?.slots ?? [], pickCar, write, hasWork, reset, custom,
+    car, saveCars, slots: garage.profile?.slots ?? [], pickCar, write, hasWork, reset, custom: colours, fromSave: custom, own, setOwn, clearOwn,
     offerSave: offerSave && !garage.file,
     /** Ends the question for a savegame; `loaded` says that one was opened through it. */
     endOffer: (loaded) => {

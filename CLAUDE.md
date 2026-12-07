@@ -152,3 +152,15 @@ Revived players mostly have no PC game folder: the planner's gate (`FolderGate.j
 Savegame Editor. Saving is one step in the planner: "Apply and save" (`ToSave.jsx`) puts the look into the garage and
 calls `garage.askSave()`; the top bar's `SaveButton.jsx` answers it (a question for a file the browser may write, a
 download otherwise). After a ZIP the status line names the way back into nfsu2.xyz (savegames, restore) and links to it.
+
+## Savegame Editor (`src/ui/MyGarage.jsx`, `GarageSlots.jsx`, `CareerPanel.jsx`, `AdvancedPanel.jsx`)
+
+Cars: copy / swap places / reset to series (`copyCar`, `swapCars`, `resetCar` in `savefile.js`, record conversion
+`carRecord` in `records.js`; own colours of MODPARTS.DAT travel along; custom cars are excluded). Career: story stage
+(`setStage`: the stages before it end with their ending event, the others open) and races per stage or one by one
+(`setRaces`, `careerRaces`; races have no names in the game data, so they are numbered per kind). Backups from
+nfsu2.xyz always show all 20 slots: `withGarageFiles` makes a missing GARAGE.DAT / GARAGE2.DAT (bound to the profile)
+when a car first goes into slot 6-20. Profiles of a backup can be copied (`duplicateProfile`, names up to 7 chars) or
+removed (`deleteProfile`); "Erweitert" shows the files and what saving will write. None of this is tested in the real
+game; `game:verify`'s `career` command crashed in the headless tool on 2026-12-07 (not caused by the editor).
+Dyno Garage carries the same editor: copy the save files, the three UI files and the i18n keys over.

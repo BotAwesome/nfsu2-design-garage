@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CARS_SIZE, DATA, GROUPS, readCars, readSlot, stockRating } from '../../src/save/profile.js';
-import { changeCar, finishCareer, openSave, putStockCar, removeCar, setMoney, unlockParts } from '../../src/save/savefile.js';
+import { changeCar, changeRaces, changeStage, finishCareer, openSave, putStockCar, removeCar, setMoney, unlockParts } from '../../src/save/savefile.js';
 import { SaveError } from '../../src/save/errors.js';
 import { nameHash } from '../../src/save/records.js';
 import { wrapCars } from '../../test/synthetic.js';
@@ -109,6 +109,28 @@ try {
     assert.equal(after.open, after.parts);
   });
   console.log(`career: ${before.open} of ${before.parts} shop levels open at the start, ${after.open} after completing`);
+
+  // The story moved to a stage, races won by stage, and a completed career opened again.
+  const stages = [2, 4, 5].map((n) => changeStage(fresh, 'GAME', career, n, ids));
+  const raced = [1, 2, 3, 4, 5].reduce((save, n) => changeRaces(save, 'GAME', career, n, true, ids), fresh);
+  const reopened = [0, 1, 2, 3, 4, 5].reduce((save, n) => changeRaces(save, 'GAME', career, n, false, ids), finished);
+  const back = changeStage(finished, 'GAME', career, 0, ids);
+  const more = [...stages, raced, reopened, back].map((save, i) => {
+    const path = join(folder, `stage${i}.bin`);
+    writeFileSync(path, save.profiles[0].bytes.subarray(DATA));
+    return path;
+  });
+  const [s2, s4, s5, won, open, zero] = runCareer(more);
+  check('career stages', () => {
+    for (const result of [s2, s4, s5, won, open, zero]) assert.equal(result.error, undefined);
+    assert.deepEqual([s2.stage, s4.stage, s5.stage, zero.stage], [2, 4, 5, 0]);
+    assert.deepEqual([s2.money, s4.money, zero.money], [123456, 123456, 123456]);
+    assert.ok(before.open <= s2.open && s2.open <= s4.open && s4.open <= s5.open && s5.open <= after.open, 'later stages open at least as much');
+    assert.ok(won.open >= before.open, 'won races open at least as much');
+    assert.equal(open.stage, 6, 'reopened races keep the story where it was');
+    assert.equal(zero.open, before.open, 'a career moved back to the start offers what a new career does');
+  });
+  console.log(`stages: shop levels open ${before.open} (0), ${s2.open} (2), ${s4.open} (4), ${s5.open} (5), ${after.open} (6); races won alone ${won.open}; reopened ${open.open}; moved back ${zero.open}`);
 } finally {
   rmSync(folder, { recursive: true, force: true });
 }

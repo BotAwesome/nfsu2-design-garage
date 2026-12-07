@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { useI18n } from '../i18n/react.js';
+import AdvancedPanel from './AdvancedPanel.jsx';
 import CareerPanel from './CareerPanel.jsx';
 import GarageSlots from './GarageSlots.jsx';
 import { Window } from './kit.jsx';
@@ -68,6 +69,7 @@ export default function MyGarage({ game, garage, onDesign }) {
                 <CareerPanel key={profile.path + ' career'} garage={garage} />
               </div>
             </div>
+            <AdvancedPanel garage={garage} />
           </>
         )}
       </div>
