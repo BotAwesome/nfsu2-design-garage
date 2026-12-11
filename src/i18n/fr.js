@@ -363,6 +363,8 @@ export default {
   'planner.customShimmer': 'Reflet',
   'planner.ownColour': 'Couleur perso',
   'planner.ownReset': 'Couleur d’origine',
+  'planner.discColour': 'Couleur des disques',
+  'planner.flameColour': 'Flamme du nitro',
   'planner.ownHint': 'Remplace la couleur choisie sur cette voiture seulement et est enregistrée avec elle.',
   'planner.ownCustomCar': 'Sur les voitures perso de nfsu2.xyz, la couleur n’est pas encore écrite dans la sauvegarde.',
   'planner.clearDecals': 'Retirer tous les autocollants',

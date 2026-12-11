@@ -363,6 +363,8 @@ export default {
   'planner.customShimmer': 'Połysk',
   'planner.ownColour': 'Własny kolor',
   'planner.ownReset': 'Kolor fabryczny',
+  'planner.discColour': 'Kolor tarcz',
+  'planner.flameColour': 'Płomień nitro',
   'planner.ownHint': 'Zastępuje wybrany kolor tylko w tym aucie i zapisuje się razem z nim.',
   'planner.ownCustomCar': 'W autach własnych z nfsu2.xyz kolor nie trafia jeszcze do zapisu.',
   'planner.clearDecals': 'Usuń wszystkie naklejki',

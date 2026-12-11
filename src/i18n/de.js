@@ -363,6 +363,8 @@ export default {
   'planner.customShimmer': 'Schimmer',
   'planner.ownColour': 'Eigene Farbe',
   'planner.ownReset': 'Standardfarbe',
+  'planner.discColour': 'Scheibenfarbe',
+  'planner.flameColour': 'Nitro-Flamme',
   'planner.ownHint': 'Ersetzt die gewählte Farbe nur bei diesem Auto und wird mit gespeichert.',
   'planner.ownCustomCar': 'Bei den eigenen Autos von nfsu2.xyz kommt die Farbe noch nicht in den Spielstand.',
   'planner.clearDecals': 'Alle Aufkleber entfernen',

@@ -18,7 +18,7 @@ const PAGES = ['planner', 'garage'];
 function Garage({ prefs, onPrefs }) {
   const { t } = useI18n();
   const base = useGarage(game);
-  const planner = usePlanner(base);
+  const planner = usePlanner(base, { revived: prefs.version !== 'original' });
   const page = usePage(PAGES);
   // Opening a savegame while the planner holds changed cars asks first: clear them or keep them.
   const [asking, setAsking] = useState(false);

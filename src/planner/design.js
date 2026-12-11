@@ -20,7 +20,7 @@ export function writeDesign(planner, keys, name, author = '', own = null) {
  * the planner offers for that car get through, so a stranger's file cannot put anything else into a
  * savegame; `missing` counts the rest. Null if the text is no design.
  */
-export function readDesign(text, data, stock) {
+export function readDesign(text, data, stock, options) {
   if (typeof text !== 'string' || text.length > MAX_LENGTH) return null;
   let found;
   try {
@@ -32,7 +32,7 @@ export function readDesign(text, data, stock) {
   if (!['design-garage', 'dyno-garage'].includes(found?.app) || found.kind !== 'design' || found.version !== 1) return null;
   if (typeof found.car !== 'string' || !Object.hasOwn(data.cars, found.car)) return null;
   if (typeof found.parts !== 'object' || found.parts === null || Array.isArray(found.parts)) return null;
-  const planner = openPlanner(data, stock, found.car);
+  const planner = openPlanner(data, stock, found.car, options);
   const keys = [...planner.stock];
   let missing = 0;
   for (const [slot, key] of Object.entries(found.parts)) {

@@ -148,12 +148,19 @@ function rimOptions(wheels, radius) {
   });
 }
 
-/** Everything the planner offers for one car. `data` is data/planner.json, `stock` data/stockcars.json. */
-export function openPlanner(data, stock, carId) {
+/**
+ * Everything the planner offers for one car. `data` is data/planner.json, `stock` data/stockcars.json. With
+ * `revived`, the Underground 1 vinyls and spoilers that nfsu2.xyz adds (`data.ug1`, data/ug1.json) are offered too.
+ */
+export function openPlanner(data, stock, carId, { revived = true } = {}) {
   const car = data.cars[carId];
   const base = stock[carId].keys;
+  const ug1 = revived ? data.ug1 : null;
   const ownParts = (cls) => car.parts.filter((p) => p.c === cls);
-  const collection = (name) => data.shared[name === 'spoiler' ? car.spoiler : name === 'mirrors' ? car.mirrors : name] ?? [];
+  const collection = (name) => {
+    const found = data.shared[name === 'spoiler' ? car.spoiler : name === 'mirrors' ? car.mirrors : name] ?? [];
+    return name === 'spoiler' && ug1?.spoilers[carId] ? [...found, ...ug1.spoilers[carId]] : found;
+  };
 
   const cache = new Map();
   const list = (id, make) => {
@@ -180,7 +187,8 @@ export function openPlanner(data, stock, carId) {
     }
     if (item.source.vinyl) {
       const lacking = new Set(car.noVinyl);
-      return data.shared.VINYL.filter((e) => !lacking.has(e.k)).map((e) => ({ ...option(e), group: vinylGroup(e.t) }))
+      const extra = (ug1?.vinyls ?? []).filter((e) => !e.cars || e.cars.includes(carId));
+      return [...data.shared.VINYL.filter((e) => !lacking.has(e.k)), ...extra].map((e) => ({ ...option(e), group: e.g ?? vinylGroup(e.t) }))
         .sort((a, b) => a.texture.localeCompare(b.texture, 'en', { numeric: true }));
     }
     if (item.source.decal) {

@@ -363,6 +363,8 @@ export default {
   'planner.customShimmer': 'Brillo',
   'planner.ownColour': 'Color propio',
   'planner.ownReset': 'Color de serie',
+  'planner.discColour': 'Color de los discos',
+  'planner.flameColour': 'Llama del nitro',
   'planner.ownHint': 'Sustituye el color elegido solo en este coche y se guarda con él.',
   'planner.ownCustomCar': 'En los coches propios de nfsu2.xyz el color aún no se guarda en la partida.',
   'planner.clearDecals': 'Quitar todos los adhesivos',

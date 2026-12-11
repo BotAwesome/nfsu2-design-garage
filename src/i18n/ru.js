@@ -363,6 +363,8 @@ export default {
   'planner.customShimmer': 'Мерцание',
   'planner.ownColour': 'Свой цвет',
   'planner.ownReset': 'Заводской цвет',
+  'planner.discColour': 'Цвет дисков',
+  'planner.flameColour': 'Пламя нитро',
   'planner.ownHint': 'Заменяет выбранный цвет только на этой машине и сохраняется вместе с ней.',
   'planner.ownCustomCar': 'На своих машинах с nfsu2.xyz цвет пока не попадает в сохранение.',
   'planner.clearDecals': 'Убрать все наклейки',

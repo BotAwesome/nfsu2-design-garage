@@ -141,9 +141,24 @@ built on (RSX, RSX, IMPREZAWRX); `MODPARTS.DAT` names it per slot handle (kind 1
 tag, kind) and keeps its changed parts (kind 15: handle, four packed slot numbers, four keys, id). The tag is FNV-1a 64
 over bytes 28..712 of the base car's record (`identityTag`). `savefile.js` (`withCustom`, `putCustomLook`) turns that
 into a car with its own name and keys; the Savegame Editor tunes it as its base car (`physicsId`). Own colours are kind
-11 entries by part slot and colour key (`customColours`).
+11 entries by part slot and colour key (`customColours`). Brake discs are kind 19 under slot 0xff, key 0: an own colour
+(flag 1 = Metallic, hue 0) or, in place of 0xff, the number of one of the eight finishes (1-8, rest 0; `DISC_PRESETS`).
+A kind 15 entry with fewer than four parts fills up with slot 0xff, key 0. Own neon colours (underglow, engine, trunk)
+are kind 11 on the neon's slot (0x9a...) with the chosen neon's key, flag 0; the nitrous flame is kind 5, key 0, the
+colour's number (1-9, the shop's order red to white; read as `FLAME_SLOT` 0x100) where the slot would be. Gauges,
+hydraulics, doors and nitrous purge are ordinary record keys (slots 160-166). A backup without MODPARTS2.DAT gets one
+(header and head entry of MODPARTS.DAT, `newModParts`) when a car of slots 11-20 is written, as the game makes it.
+UG1 parts are not in the record: it holds a stand-in (the hatch spoiler the UG1 one copies, no vinyl), and kind 0 keeps
+the real one (handle, car hash, slot, UG1 key, stand-in, record tag; `modParts`). On a custom car that entry names the
+base car's hash, like the record. Read from real backups of 2026-12-11, rewritten byte for byte. Not known: the tag of a
+custom car's disc entry (kind 19 under the custom car's hash, not the record's tag), so the editor leaves its colours alone.
 `tools/extract_newcars.mjs <folder>` writes `src/data/newcars.json` (names, part keys, numbers) from the mod's
-`NEWCARS.DAT`; `data/custom.js` merges it. The model files are not in the repository: `MODS=<folder> npm run deploy`
+`NEWCARS.DAT`; `data/custom.js` merges it. `tools/extract_ug1.mjs <folder>` writes `src/data/ug1.json` from
+`UG1VINYLS.DAT` and `UG1SPOILERS.DAT`: 254 Underground 1 vinyls (key = hash of the part name, as the game's; some
+for a few cars only) and 43 hatch spoilers on A3, CORSA, FOCUS, GOLF, PEUGOT, PEUGOT106 (key, the game's hatch spoiler
+it copies, models in `CARS/SPOILER_HATCH/GEOMETRY_UG1.BIN`, drawn only where the chosen folder has that file).
+`openPlanner(..., { revived })` offers them for Revived only. Their vinyl pictures (`VINYLPACKS/CARS/<car>`, VPAK)
+are not read, so UG1 vinyls are saved but not drawn. The model files are not in the repository: `MODS=<folder> npm run deploy`
 puts them on the page branch (`mods/<car>/`), `planner/game/files.js` reads them from there. The mods' licence needs
 the author's approval before every public release.
 

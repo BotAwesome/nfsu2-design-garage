@@ -408,10 +408,14 @@ export async function openCar3d(source, data, carId) {
         const mount = mounts.get(MARKER.spoiler);
         addOwn(groups, spoiler.model, { tag: 'spoiler', carbon: spoiler.carbon, move: mount ? onMarker(mount) : undefined, hinged: mount ? 'trunk' : null });
       } else {
-        const pack = await geometry(car.spoiler);
+        // nfsu2.xyz's Underground 1 hatch spoilers sit in their own pack beside the game's (GEOMETRY_UG1.BIN): drawn
+        // where the chosen folder holds it, left out otherwise.
+        const key = extend(spoiler.model, '_A');
+        let pack = await geometry(car.spoiler);
+        if (!pack?.entries.has(key)) pack = await geometry(car.spoiler, 'GEOMETRY_UG1.BIN');
         const mount = mounts.get(MARKER.spoiler);
         // Whichever pack it comes from, a mounted spoiler rides the trunk/hatch lid, so it opens with it.
-        if (mount) add(groups, model(pack, extend(spoiler.model, '_A')), { tag: 'spoiler', paint: 'spoiler', carbon: spoiler.carbon, move: onMarker(mount), hinged: 'trunk' });
+        if (mount) add(groups, model(pack, key), { tag: 'spoiler', paint: 'spoiler', carbon: spoiler.carbon, move: onMarker(mount), hinged: 'trunk' });
       }
     }
     if (want('roofScoop')) {

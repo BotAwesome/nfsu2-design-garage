@@ -363,6 +363,8 @@ export default {
   'planner.customShimmer': 'Riflesso',
   'planner.ownColour': 'Colore personale',
   'planner.ownReset': 'Colore di serie',
+  'planner.discColour': 'Colore dei dischi',
+  'planner.flameColour': 'Fiamma del nitro',
   'planner.ownHint': 'Sostituisce il colore scelto solo su questa auto e viene salvato con essa.',
   'planner.ownCustomCar': 'Sulle auto personalizzate di nfsu2.xyz il colore non viene ancora scritto nel salvataggio.',
   'planner.clearDecals': 'Rimuovi tutti gli adesivi',

@@ -3,16 +3,17 @@
 // saving.
 import { useEffect, useRef, useState } from 'react';
 import career from '../data/career.json';
-import { BASE_OF, CUSTOM_IDS, stock as allStock } from '../data/custom.js';
+import { BASE_OF, CUSTOM_IDS, MOD_PARTS, stock as allStock } from '../data/custom.js';
 import stockCars from '../data/stockcars.json';
 import { forget, keep, recall } from '../keep.js';
 import { changesFor, editTunes, hasChanges, openCar, physicsId, switchCarMode, withTunes } from '../save/garage.js';
-import { changeCar, changeRaces, deleteProfile, duplicateProfile, changeStage, copyCar, exportSave, finishCareer, openSave, putLook, putStockCar, registerCustomCars, relinkGarage, removeCar, resetCar, revealShops, setMoney, swapCars, unlockParts } from '../save/savefile.js';
+import { changeCar, changeRaces, deleteProfile, duplicateProfile, changeStage, copyCar, exportSave, finishCareer, openSave, putLook, putStockCar, registerCustomCars, registerModParts, relinkGarage, removeCar, resetCar, revealShops, setMoney, swapCars, unlockParts } from '../save/savefile.js';
 import { packSession, unpackSession } from '../save/session.js';
 import { SaveError } from '../save/errors.js';
 import { download } from './download.js';
 
 registerCustomCars(Object.fromEntries(CUSTOM_IDS.map((id) => [id, { ...allStock[id], base: BASE_OF[id], record: stockCars[BASE_OF[id]] }])));
+registerModParts(MOD_PARTS);
 
 const KEPT = 'savegame';
 

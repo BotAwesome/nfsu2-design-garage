@@ -57,7 +57,8 @@ function load() {
   };
 }
 
-export function usePlanner(garage) {
+export function usePlanner(garage, { revived = true } = {}) {
+  const offer = { revived }; // the Underground 1 vinyls and spoilers of nfsu2.xyz only for Revived
   const [state, setState] = useState(load);
   const { saved, savedDrafts, category } = state;
   const setSaved = (value) => setState((s) => ({ ...s, saved: value })); // { path, key } of a car of the savegame
@@ -94,7 +95,7 @@ export function usePlanner(garage) {
   const saveCars = (garage.profile?.cars ?? []).filter((c) => planners.cars[c.carId]);
   const car = saved && garage.profile?.path === saved.path ? saveCars.find((c) => c.key === saved.key) ?? null : null;
   const carId = car?.carId ?? state.carId;
-  const planner = useMemo(() => openPlanner(planners, stock, carId), [carId]);
+  const planner = useMemo(() => openPlanner(planners, stock, carId, offer), [carId, revived]);
   const id = car ? `${saved.path}|${car.key}|${car.hash}` : carId;
   const original = car ? car.keys : planner.stock;
   const keys = car ? savedDrafts[id] ?? car.keys : withDiff(planner.stock, state.drafts[carId]);
@@ -175,7 +176,7 @@ export function usePlanner(garage) {
   const deletePlan = (planId) => setState((s) => ({ ...s, plans: s.plans.filter((p) => p.id !== planId) }));
   /** Puts a saved plan on the car on screen; a plan of another car is moved over as far as it fits. */
   const loadPlan = (plan) => {
-    const from = openPlanner(planners, stock, plan.carId);
+    const from = openPlanner(planners, stock, plan.carId, offer);
     const planned = withDiff(from.stock, plan.diff);
     takeOwn(plan.own);
     if (plan.carId === carId) return setKeys(planned);
@@ -185,7 +186,7 @@ export function usePlanner(garage) {
   };
   /** Takes the look to another car and shows it there. */
   const copyTo = (target) => {
-    const to = openPlanner(planners, stock, target);
+    const to = openPlanner(planners, stock, target, offer);
     const moved = transfer(planner, keys, to);
     setSaved(null);
     setState((s) => ({ ...s, carId: target, drafts: { ...s.drafts, [target]: diffOf(moved.keys, to.stock) } }));
@@ -198,12 +199,12 @@ export function usePlanner(garage) {
    * also kept among the plans, and Undo brings back what was there.
    */
   const importDesign = (text) => {
-    const design = readDesign(text, planners, stock);
+    const design = readDesign(text, planners, stock, offer);
     if (!design) {
       setNotice(['planner.badDesign']);
       return false;
     }
-    const target = openPlanner(planners, stock, design.carId);
+    const target = openPlanner(planners, stock, design.carId, offer);
     takeOwn(ownToList(design.own), design.carId === carId ? id : design.carId);
     if (design.carId === carId) setKeys(applyDesign(keys, design.keys));
     else {

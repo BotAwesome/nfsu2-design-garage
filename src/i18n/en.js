@@ -363,6 +363,8 @@ export default {
   'planner.customShimmer': 'Shimmer',
   'planner.ownColour': 'Own colour',
   'planner.ownReset': 'Stock colour',
+  'planner.discColour': 'Brake disc colour',
+  'planner.flameColour': 'Nitrous flame',
   'planner.ownHint': 'Replaces the chosen colour on this car only and is saved with it.',
   'planner.ownCustomCar': 'On the custom cars of nfsu2.xyz the colour does not go into the savegame yet.',
   'planner.clearDecals': 'Remove all decals',

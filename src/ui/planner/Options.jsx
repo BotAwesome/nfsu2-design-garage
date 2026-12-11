@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/react.js';
 import { colourOf, rgbOf } from '../../planner/look.js';
-import { flagOf, fromHex, toHex } from '../../planner/own.js';
+import { DISC_PRESETS, discPreset, FLAME_COLOURS, flagOf, fromHex, presetOf, toHex } from '../../planner/own.js';
+import { DISC_SLOT, FLAME_SLOT } from '../../save/web.js';
 import Glyph from '../Glyph.jsx';
 import { useRevived } from '../version.js';
 import { itemLabel, optionLabel } from './names.js';
@@ -88,6 +89,8 @@ function ColourInput({ value, onCommit, label }) {
   return <input type="color" aria-label={label} title={label} value={draft} onChange={(e) => change(e.target.value)} className="h-9 w-14 cursor-pointer rounded border border-soft bg-transparent p-0.5" />;
 }
 
+const OWN_NEONS = ['neon', 'neonEngine', 'neonTrunk'];
+
 /** Under a paint: its own colour (Revived), any colour with an optional shimmer, replacing the chosen one on this car. */
 function CustomNote({ planner, keys, item }) {
   const { t } = useI18n();
@@ -95,8 +98,10 @@ function CustomNote({ planner, keys, item }) {
   const colours = useContext(CustomPaint);
   const edit = useContext(OwnColours);
   const option = planner.current(item, keys);
-  const paintable = ['PAINT', 'RIM_PAINT', 'CALIPER_PAINT'].includes(item.source?.shared);
-  if (!revived || !paintable || !option?.rgb || !edit) return null;
+  // Neons of the underglow, engine and trunk take an own colour on top of the chosen one (pulse or not), without shimmer.
+  const neon = OWN_NEONS.includes(item.id);
+  const paintable = neon || ['PAINT', 'RIM_PAINT', 'CALIPER_PAINT'].includes(item.source?.shared);
+  if (!revived || !paintable || !option?.rgb || !option.key || (neon && option.name?.startsWith('NO ')) || !edit) return null;
   const slot = item.slots[0];
   const own = colours?.[slot]?.[option.key] ?? null;
   const stockColour = rgbOf(option.rgb);
@@ -109,14 +114,78 @@ function CustomNote({ planner, keys, item }) {
         <label className="flex items-center gap-2 text-soft italic">{t('planner.customBase')}
           <ColourInput label={t('planner.customBase')} value={toHex(own?.colour ?? stockColour)} onCommit={(hex) => set({ colour: fromHex(hex) })} />
         </label>
-        <label className="slot-check">
+        {!neon && <label className="slot-check">
           <input type="checkbox" checked={!!own?.shimmer} onChange={(e) => set({ shimmer: e.target.checked ? (own?.shimmer ?? own?.colour ?? stockColour) : null })} />
           <span>{t('planner.customShimmer')}</span>
-        </label>
+        </label>}
         {own?.shimmer && <ColourInput label={t('planner.customShimmer')} value={toHex(own.shimmer)} onCommit={(hex) => set({ shimmer: fromHex(hex) })} />}
         {own && <button type="button" className="gbtn" onClick={() => edit.set(slot, option.key, kept ? null : undefined)}>{t('planner.ownReset')}</button>}
       </div>
       <p className="m-0 text-xs text-soft italic">{t('planner.ownHint')}{edit.customCar && <> {t('planner.ownCustomCar')}</>}</p>
+    </div>
+  );
+}
+
+/**
+ * Under the brakes: the brake discs (Revived, Paint Shop > Brake Discs), one of the eight finishes or an own colour,
+ * kept as an own colour of slot 0xff.
+ */
+function DiscNote({ item }) {
+  const { t } = useI18n();
+  const revived = useRevived();
+  const colours = useContext(CustomPaint);
+  const edit = useContext(OwnColours);
+  if (!revived || !edit || item.id !== 'brakes') return null;
+  const own = colours?.[DISC_SLOT]?.[0] ?? null;
+  const kept = !!edit.fromSave?.[DISC_SLOT]?.[0];
+  const label = t('planner.discColour');
+  return (
+    <div className="mb-3 grid gap-2 rounded-lg border border-soft p-2 text-sm">
+      <p className="m-0 font-semibold italic">{label}</p>
+      <fieldset className="swatches">
+        <legend className="sr-only">{label}</legend>
+        {DISC_PRESETS.map((rgb, i) => (
+          <label key={i} className="swatch swatch-metal" style={{ '--colour': toHex(rgb) }} title={`${label} ${i + 1}`}>
+            <input type="radio" className="sr-only" name="disc-finish" checked={own?.preset === i + 1} onChange={() => edit.set(DISC_SLOT, 0, discPreset(i + 1))} />
+            <span className="sr-only">{`${label} ${i + 1}`}</span>
+          </label>
+        ))}
+      </fieldset>
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2 text-soft italic">{t('planner.ownColour')}
+          <ColourInput label={t('planner.ownColour')} value={toHex(own && !own.preset ? own.colour : [128, 128, 128])} onCommit={(hex) => edit.set(DISC_SLOT, 0, { colour: fromHex(hex), shimmer: null, flag: 1 })} />
+        </label>
+        {own && <button type="button" className="gbtn" onClick={() => edit.set(DISC_SLOT, 0, kept ? null : undefined)}>{t('planner.ownReset')}</button>}
+      </div>
+      {edit.customCar && <p className="m-0 text-xs text-soft italic">{t('planner.ownCustomCar')}</p>}
+    </div>
+  );
+}
+
+/** Under the nitrous purge: the colour of the nitrous flame (Revived, Car Specialties > Nitrous Flame), one of nine. */
+function FlameNote({ item }) {
+  const { t } = useI18n();
+  const revived = useRevived();
+  const colours = useContext(CustomPaint);
+  const edit = useContext(OwnColours);
+  if (!revived || !edit || item.id !== 'nosPurge') return null;
+  const own = colours?.[FLAME_SLOT]?.[0] ?? null;
+  const kept = !!edit.fromSave?.[FLAME_SLOT]?.[0];
+  const label = t('planner.flameColour');
+  return (
+    <div className="mb-3 grid gap-2 rounded-lg border border-soft p-2 text-sm">
+      <p className="m-0 font-semibold italic">{label}</p>
+      <fieldset className="swatches">
+        <legend className="sr-only">{label}</legend>
+        {FLAME_COLOURS.map((rgb, i) => (
+          <label key={i} className="swatch swatch-plain" style={{ '--colour': toHex(rgb) }} title={`${label} ${i + 1}`}>
+            <input type="radio" className="sr-only" name="flame-colour" checked={own?.preset === i + 1} onChange={() => edit.set(FLAME_SLOT, 0, presetOf(FLAME_SLOT, i + 1))} />
+            <span className="sr-only">{`${label} ${i + 1}`}</span>
+          </label>
+        ))}
+      </fieldset>
+      {own && <button type="button" className="gbtn justify-self-start" onClick={() => edit.set(FLAME_SLOT, 0, kept ? null : undefined)}>{t('planner.ownReset')}</button>}
+      {edit.customCar && <p className="m-0 text-xs text-soft italic">{t('planner.ownCustomCar')}</p>}
     </div>
   );
 }
@@ -188,6 +257,8 @@ export default function Options({ planner, keys, item, thumbs, onChoose }) {
 
   return (
     <div className="grid gap-2">
+      <DiscNote item={item} />
+      <FlameNote item={item} />
       {options.length > 12 && (
         <input type="search" className="search" aria-label={t('planner.search')} placeholder={t('planner.search')} value={query} onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); }} />
       )}
