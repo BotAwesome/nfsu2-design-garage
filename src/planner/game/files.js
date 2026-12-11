@@ -38,17 +38,22 @@ function listReader(files) {
 }
 
 const CUSTOM_FILE = new RegExp(`^CARS/(${CUSTOM_IDS.join('|')})/([^/]+)$`, 'i');
+const VINYL_PACK = /^VINYLPACKS\/CARS\/([A-Z0-9]+)\/VINYLS\.BIN$/i;
 
 /**
  * The custom cars of nfsu2.xyz are not part of any game folder: their model files sit beside the page, in mods/<car>/
- * (with the owner's permission, see THIRD-PARTY.md). They are read from there, the other files from the player's folder.
+ * (with the owner's permission, see THIRD-PARTY.md). So do its vinyl packs with the Underground 1 vinyls, in
+ * mods/VINYLPACKS/<car>/VINYLS.BIN. They are read from there, the other files from the player's folder.
  */
 function withMods(read) {
   return async (path) => {
-    const found = CUSTOM_FILE.exec(path);
-    if (!found || typeof document === 'undefined' || !/^https?:/.test(document.baseURI)) return read(path);
-    const response = await fetch(new URL(`mods/${found[1].toUpperCase()}/${found[2].toUpperCase()}`, document.baseURI)).catch(() => null);
-    if (!response?.ok) return read(path);
+    const custom = CUSTOM_FILE.exec(path);
+    const pack = VINYL_PACK.exec(path);
+    if ((!custom && !pack) || typeof document === 'undefined' || !/^https?:/.test(document.baseURI)) return read(path);
+    const file = custom ? `mods/${custom[1].toUpperCase()}/${custom[2].toUpperCase()}` : `mods/VINYLPACKS/${pack[1].toUpperCase()}/VINYLS.BIN`;
+    const response = await fetch(new URL(file, document.baseURI)).catch(() => null);
+    // A page server may answer a missing file with the page itself (the dev server does): then read the folder.
+    if (!response?.ok || response.headers.get('content-type')?.includes('text/html')) return read(path);
     return new Uint8Array(await response.arrayBuffer());
   };
 }

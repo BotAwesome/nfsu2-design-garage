@@ -1,5 +1,6 @@
 // Reads the car files of a Need for Speed Underground 2 installation. Runs in the browser and in Node.
 // Nothing read here ever belongs in the project or leaves the computer.
+import { unLzma } from './lzma.js';
 
 const view = (bytes) => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 export const u32 = (bytes, at) => view(bytes).getUint32(at, true);
@@ -133,10 +134,39 @@ export function unHuff(block) {
   return out;
 }
 
+/**
+ * A texture block of nfsu2.xyz's vinyl packs ("SLIM"): magic, version 1, unpacked size, packed size, payload size,
+ * flags, LZMA settings, then raw LZMA. Unpacked, the header (palette, description) comes first; it goes behind the
+ * pixels again, as in the game's blocks. Flag 2: the pixels name colours by their rank in the palette sorted by
+ * green, red, blue, alpha. Flag 1: the smaller mipmaps are not kept (left empty here). Flag 4: neither are they
+ * packed. Worked out from the game module of 2026-12-11 (read only).
+ */
+export function unSlim(raw) {
+  const d = view(raw);
+  const size = d.getUint32(8, true);
+  const flags = raw[20];
+  const settings = raw[21];
+  const tight = size === 350748 && flags & 4;
+  const packed = unLzma(raw.subarray(24, 24 + d.getUint32(16, true)), tight ? 263388 : size, { lc: settings % 9, lp: Math.floor(settings / 9) % 5, pb: Math.floor(settings / 45) });
+  const head = size === 263324 ? 1180 : 1244;
+  const out = new Uint8Array(size);
+  out.set(packed.subarray(head), 0);
+  out.set(packed.subarray(0, head), size - head);
+  const palette = size - head + (head === 1244 ? 64 : 0);
+  if (flags & 2) {
+    const key = (i) => ((out[palette + 4 * i + 1] << 24) | (out[palette + 4 * i + 2] << 16) | (out[palette + 4 * i] << 8) | out[palette + 4 * i + 3]) >>> 0;
+    const order = Array.from({ length: 256 }, (_, i) => i).sort((a, b) => key(a) - key(b) || a - b);
+    const pixels = head === 1244 && !(flags & 1) && !tight ? 349504 : 262144;
+    for (let i = 0; i < pixels; i++) out[i] = order[out[i]];
+  }
+  return out;
+}
+
 export function unpack(raw) {
   const magic = ascii(raw.subarray(0, 4));
   if (magic === 'JDLZ') return unJdlz(raw);
   if (magic === 'HUFF') return unHuff(raw);
+  if (magic === 'SLIM') return unSlim(raw);
   return raw;
 }
 
@@ -158,6 +188,52 @@ export function pack(data, table) {
 
 export const geometry = (data) => pack(data, 0x134004);
 export const textures = (data) => pack(data, 0x33310003);
+
+/**
+ * A vinyl pack of nfsu2.xyz (VINYLPACKS/CARS/<car>/VINYLS.BIN): "VPAK", then the game's texture pack up to its data
+ * (size at 16), then only the blocks the pack holds, as SLIM blocks in the order of their place in the game's file.
+ * The table still names their sizes, which finds each one. A plain texture pack is read as such.
+ */
+export function vinylPack(data) {
+  if (ascii(data.subarray(0, 4)) !== 'VPAK') return textures(data);
+  const start = 32 + u32(data, 16);
+  // The pack's containers still claim the game file's sizes: walk them with their ends cut to the index.
+  const chunks = [];
+  const into = (at, end) => {
+    while (at + 8 <= end) {
+      const id = u32(data, at);
+      const size = u32(data, at + 4);
+      chunks.push({ id, at: at + 8, size: Math.min(size, end - at - 8) });
+      if (id >= 0x80000000) into(at + 8, Math.min(at + 8 + size, end));
+      at += 8 + size;
+    }
+  };
+  into(32, start);
+  const rows = [];
+  for (const c of chunks.filter((c) => c.id === 0x33310003)) {
+    for (let at = c.at; at + 24 <= c.at + c.size; at += 24) rows.push({ key: u32(data, at), offset: u32(data, at + 4), size: u32(data, at + 8) });
+  }
+  rows.sort((a, b) => a.offset - b.offset);
+  const entries = new Map();
+  const isSlim = (at) => data[at] === 0x53 && data[at + 1] === 0x4c && data[at + 2] === 0x49 && data[at + 3] === 0x4d;
+  let row = 0;
+  for (let at = start; at + 24 <= data.length; ) {
+    if (!isSlim(at)) {
+      at++;
+      continue;
+    }
+    const size = u32(data, at + 12);
+    while (row < rows.length && rows[row].size !== size) row++;
+    if (row === rows.length) break;
+    entries.set(rows[row++].key, { offset: at, size });
+    at += size;
+  }
+  const block = (key) => {
+    const e = entries.get(key);
+    return e ? unpack(data.subarray(e.offset, e.offset + e.size)) : null;
+  };
+  return { data, entries, block };
+}
 
 /** The 156 byte description at the end of a texture block. */
 export function describe(block) {
@@ -230,9 +306,10 @@ export function image(block) {
     rgba = new Uint8ClampedArray(count * 4);
     for (let o = 0; o < count * 4; o += 4) rgba.set([block[o + 2], block[o + 1], block[o], block[o + 3]], o);
   } else if (info.formatNumber === 41) {
+    // The description names where pixels and palette start; there may be padding between them (nfsu2.xyz's packs).
     const pixelsFirst = info.paletteAt > info.pixelAt;
-    const indexAt = pixelsFirst ? 0 : info.palette;
-    const paletteAt = pixelsFirst ? info.pixels : 0;
+    const indexAt = pixelsFirst ? 0 : info.pixelAt - info.paletteAt;
+    const paletteAt = pixelsFirst ? info.paletteAt - info.pixelAt : 0;
     rgba = new Uint8ClampedArray(count * 4);
     for (let i = 0; i < count; i++) {
       const p = paletteAt + block[indexAt + i] * 4;

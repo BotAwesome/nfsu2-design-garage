@@ -25,12 +25,14 @@ const magic = (bytes) => text(bytes, 0, 4);
 // The game adds each as a vinyl part whose key is the hash of its part name (as the game's own vinyls).
 const CATEGORY = { 0: 'tear', 2: 'stripe', 4: 'liquid', 6: 'modern', 8: 'flame', 10: 'lightning', 12: 'flag', 16: 'tribal', 18: 'wild', 26: 'unique' };
 const vinyls = [];
+const vinylCars = [];
 {
   const { bytes, dv } = read('UG1VINYLS.DAT');
   if (magic(bytes) !== 'U1VL') throw new Error('UG1VINYLS.DAT: not a U1VL file');
   const carCount = dv.getUint32(12, true);
   const count = dv.getUint32(16, true);
   const cars = Array.from({ length: carCount }, (_, i) => text(bytes, 32 + 32 * i, 24));
+  vinylCars.push(...cars);
   const first = 32 + 32 * carCount;
   if (first + 64 * count !== bytes.length) throw new Error('UG1VINYLS.DAT: sizes do not add up');
   for (const car of cars) if (!known.has(car)) throw new Error(`UG1VINYLS.DAT: unknown car ${car}`);
@@ -44,7 +46,8 @@ const vinyls = [];
     const on = cars.filter((_, n) => bits & (1 << n));
     // The game's Underground Hood group holds the UG1_HOOD parts (their textures are named TEAR 1..10).
     const group = name.startsWith('UG1_HOOD') ? 'hoodArt' : CATEGORY[category] ?? 'promo';
-    const entry = { k: nameHash(name), c: 50, n: texture, t: texture, g: group };
+    // Shown by its texture name; its pictures are <CAR>_<part name> (and _MASK) in nfsu2.xyz's vinyl packs.
+    const entry = { k: nameHash(name), c: 50, n: texture, t: name, g: group };
     if (level) entry.l = level;
     if (on.length < cars.length) entry.cars = on;
     vinyls.push(entry);
@@ -73,7 +76,9 @@ const spoilers = {};
   }
 }
 
-writeFileSync(`${root}src/data/ug1.json`, `${JSON.stringify({ source: 'UG1VINYLS.DAT and UG1SPOILERS.DAT of nfsu2.xyz', vinyls, spoilers })}\n`);
+// The car bits of a vinyl name the file's cars (the eighteen of Underground 1): all bits set means all of those, not
+// every car. The other cars have no UG1 pictures in their vinyl packs.
+writeFileSync(`${root}src/data/ug1.json`, `${JSON.stringify({ source: 'UG1VINYLS.DAT and UG1SPOILERS.DAT of nfsu2.xyz', vinylCars, vinyls, spoilers })}\n`);
 const per = {};
 for (const v of vinyls) per[v.g] = (per[v.g] ?? 0) + 1;
 console.log('vinyls', vinyls.length, JSON.stringify(per));

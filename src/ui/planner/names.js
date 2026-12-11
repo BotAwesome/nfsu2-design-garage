@@ -16,7 +16,8 @@ export function optionLabel(t, planner, item, option) {
   const { name } = option;
   if (name === null) return t(item.asBody ? 'planner.asBody' : item.source?.vinyl || item.source?.decal ? 'planner.none' : 'planner.factory');
   if (/^NO (NEON|HYDRAULICS|COMPONENTS|WIDEBODY|ROOF SCOOP)$/.test(name)) return t('planner.none');
-  if (item.source?.vinyl) return `${t(`planner.vinyl.${option.group}`)} ${option.texture.split('_').slice(1).join(' ') || name}`;
+  // Underground 1 vinyls keep the game's name (their texture is the part name, UG1_...).
+  if (item.source?.vinyl) return `${t(`planner.vinyl.${option.group}`)} ${(!option.texture.startsWith('UG1_') && option.texture.split('_').slice(1).join(' ')) || name}`;
   if (item.colour) {
     // The game's colour names are internal: count within their kind instead.
     const same = planner.options(item).filter((o) => o.group === option.group && o.name !== null);

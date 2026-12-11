@@ -1,7 +1,7 @@
 // Publishes dist/index.html to the gh-pages branch, which GitHub Pages serves.
 // usage: npm run deploy   (tests, builds, then pushes; history of the branch is kept)
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,6 +35,16 @@ try {
       if (!existsSync(from)) continue;
       mkdirSync(join(work, 'mods', car), { recursive: true });
       copyFileSync(from, join(work, 'mods', car, file));
+    }
+  }
+  // nfsu2.xyz's vinyl packs (Underground 1 vinyls), from MODS/VINYLPACKS/CARS/<car>/VINYLS.BIN.
+  const packs = join(mods, 'VINYLPACKS', 'CARS');
+  if (existsSync(packs)) {
+    for (const car of readdirSync(packs)) {
+      const from = join(packs, car, 'VINYLS.BIN');
+      if (!existsSync(from)) continue;
+      mkdirSync(join(work, 'mods', 'VINYLPACKS', car), { recursive: true });
+      copyFileSync(from, join(work, 'mods', 'VINYLPACKS', car, 'VINYLS.BIN'));
     }
   }
   git(work, 'add', '--all');

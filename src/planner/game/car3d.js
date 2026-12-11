@@ -514,7 +514,10 @@ export async function openCar3d(source, data, carId) {
     for (const item of planner.categories.find((c) => c.id === 'vinyls').items) {
       const option = planner.current(item, keys);
       if (!option?.texture) continue;
-      const pack = await loadPack(`CARS/${carId}/VINYLS.BIN`, nfs.textures);
+      // Underground 1 vinyls sit in nfsu2.xyz's own vinyl pack of the car (VINYLPACKS, see files.js).
+      const pack = option.texture.startsWith('UG1_')
+        ? await loadPack(`VINYLPACKS/CARS/${carId}/VINYLS.BIN`, nfs.vinylPack)
+        : await loadPack(`CARS/${carId}/VINYLS.BIN`, nfs.textures);
       const read = (name) => {
         const block = pack?.block(nfs.nameHash(name));
         return block ? nfs.image(block) : null;

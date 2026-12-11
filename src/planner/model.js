@@ -187,7 +187,8 @@ export function openPlanner(data, stock, carId, { revived = true } = {}) {
     }
     if (item.source.vinyl) {
       const lacking = new Set(car.noVinyl);
-      const extra = (ug1?.vinyls ?? []).filter((e) => !e.cars || e.cars.includes(carId));
+      // Only the eighteen cars of Underground 1 get its vinyls (`vinylCars`), some vinyls fewer.
+      const extra = ug1?.vinylCars?.includes(carId) ? ug1.vinyls.filter((e) => !e.cars || e.cars.includes(carId)) : [];
       return [...data.shared.VINYL.filter((e) => !lacking.has(e.k)), ...extra].map((e) => ({ ...option(e), group: e.g ?? vinylGroup(e.t) }))
         .sort((a, b) => a.texture.localeCompare(b.texture, 'en', { numeric: true }));
     }

@@ -157,8 +157,13 @@ custom car's disc entry (kind 19 under the custom car's hash, not the record's t
 `UG1VINYLS.DAT` and `UG1SPOILERS.DAT`: 254 Underground 1 vinyls (key = hash of the part name, as the game's; some
 for a few cars only) and 43 hatch spoilers on A3, CORSA, FOCUS, GOLF, PEUGOT, PEUGOT106 (key, the game's hatch spoiler
 it copies, models in `CARS/SPOILER_HATCH/GEOMETRY_UG1.BIN`, drawn only where the chosen folder has that file).
-`openPlanner(..., { revived })` offers them for Revived only. Their vinyl pictures (`VINYLPACKS/CARS/<car>`, VPAK)
-are not read, so UG1 vinyls are saved but not drawn. The model files are not in the repository: `MODS=<folder> npm run deploy`
+`openPlanner(..., { revived })` offers them for Revived only, the vinyls on the 18 cars of Underground 1 only
+(`vinylCars`; all car bits set means those, not every car). Their pictures (`<CAR>_<part name>` and `_MASK`) are in
+nfsu2.xyz's vinyl packs `VINYLPACKS/CARS/<car>/VINYLS.BIN` (`nfs.vinylPack`): "VPAK", the game's texture pack up to its
+data, then SLIM blocks found by the sizes in its table. SLIM (`nfs.unSlim`, `game/lzma.js`) is raw LZMA, header first,
+pixels as ranks of the palette sorted by green, red, blue, alpha; the smaller mipmaps are left empty. Worked out from
+the game module (read only, never run or changed). The packs are mod files like the models: `MODS` holds
+`VINYLPACKS/CARS/<car>/VINYLS.BIN`, deploy puts them in `mods/VINYLPACKS/<car>/`, `files.js` reads them from there. The model files are not in the repository: `MODS=<folder> npm run deploy`
 puts them on the page branch (`mods/<car>/`), `planner/game/files.js` reads them from there. The mods' licence needs
 the author's approval before every public release.
 

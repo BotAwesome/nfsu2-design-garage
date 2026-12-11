@@ -39,6 +39,10 @@ test('Revived offers the UG1 vinyls on the cars they are made for; the PC game d
   assert.ok(!vinylKeys(openPlanner(data, stock, '240SX')).has(samantha.k));
   assert.ok(vinylKeys(openPlanner(data, stock, '240SX')).has(tear.k));
   assert.ok(!vinylKeys(openPlanner(data, stock, 'CIVIC', ORIGINAL)).has(tear.k));
+  // Only the eighteen cars of Underground 1 get them: the A3 (and the other later cars) none.
+  assert.equal(ug1.vinylCars.length, 18);
+  assert.ok(ug1.vinylCars.includes('HS2000') && !ug1.vinylCars.includes('A3'));
+  assert.ok(!vinylKeys(openPlanner(data, stock, 'A3')).has(tear.k));
   // Every UG1 vinyl lands in a group the planner has a name for.
   for (const option of civic.options(civic.item('vinyl0')).filter((o) => o.group)) assert.ok(`planner.vinyl.${option.group}` in en, option.group);
 });
